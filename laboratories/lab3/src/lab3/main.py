@@ -1,4 +1,6 @@
 import numpy as np
+import os
+import matplotlib.pyplot as plt
 
 def solve_euler(func, t0, y0, t_end, step_size):
     step_number = int(round((t_end - t0) / step_size))
@@ -112,3 +114,31 @@ print("t = 0.010 : V =", exact_voltages[1])
 print("t = 0.020 : V =", exact_voltages[2])
 print("t = 0.040 : V =", exact_voltages[3])
 print("V = 0.95 * Source Voltage : T =", exact_t95)
+
+t_exact = np.linspace(0.0, t_end, 400)
+v_exact_curve = [
+    exact_solution_voltage(t, source_voltage, resistance, capacitance, initial_capacitor_voltage)
+    for t in t_exact
+]
+
+os.makedirs("assets/figures", exist_ok=True)
+
+plt.figure(figsize=(8, 4.8), dpi=150)
+plt.plot(t_exact, v_exact_curve, "k-", linewidth=2.0, label="Exact Analytical")
+plt.plot(t_rk4, v_rk4, "o", markersize=4, color="#1f77b4", label=f"RK4 (h = {rk4_step_size} s)")
+plt.plot(t_euler, v_euler, "--", linewidth=1.4, color="#d62728", label=f"Forward Euler (h = {euler_step_size} s)")
+
+plt.axhline(target_voltage, color="gray", linestyle=":", linewidth=1.0, label=f"95% Target ({target_voltage:.2f} V)")
+plt.plot(rk4_t95, target_voltage, "s", markersize=6, color="#2ca02c", label=f"t_95 = {rk4_t95:.5f} s (RK4)")
+
+plt.title("RC Circuit Charging Response (R = 10 kΩ, C = 1.0 µF, Vs = 5.0 V)")
+plt.xlabel("Time t (s)")
+plt.ylabel("Capacitor Voltage V_c (V)")
+plt.xlim(0, t_end)
+plt.ylim(0, 5.3)
+plt.grid(True, linestyle="--", alpha=0.5)
+plt.legend(loc="lower right")
+plt.tight_layout()
+plt.savefig("assets/figures/numerical-result.png")
+plt.close()
+
