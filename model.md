@@ -35,9 +35,9 @@ The data are split once into 24,000 training and 6,000 test rows (80/20), strati
 
 | Model | Best hyperparameters |
 |---|---|
-| XGBoost | **TBD** (copy from `presentation_summary.md` after rerunning) |
-| MLP | **TBD** |
-| K-Means | **TBD** |
+| XGBoost | `subsample` 0.8, `scale_pos_weight` 2.0, `reg_lambda` 0.5, `reg_alpha` 0.01, `n_estimators` 100, `min_child_weight` 5, `max_depth` 5, `learning_rate` 0.05, `gamma` 0.3, `colsample_bytree` 0.5 |
+| MLP | `solver` adam, `learning_rate_init` 0.001, `learning_rate` constant, `hidden_layer_sizes` (128, 64, 32, 16), `beta_1` 0.9, `beta_2` 0.99, `batch_size` 32, `alpha` 0.00001, `activation` tanh |
+| K-Means | `n_clusters` 2, `init` k-means++, `algorithm` lloyd, `n_init` 10, `tol` 0.001, `max_iter` 300 |
 
 ## 5. Results
 
@@ -45,10 +45,10 @@ All rows use the same test split and the same ROC AUC cross-validation folds. Fi
 
 | Model | Accuracy | F1 macro | ROC AUC (test) | ROC AUC (CV) | ARI | NMI | Silhouette | Fit time (s) | Predict time (s) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Dummy (most frequent) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| XGBoost | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| MLP | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| K-Means | n/a | n/a | n/a | n/a | TBD | TBD | TBD | TBD | TBD |
+| Dummy (most frequent) | 0.7788 | 0.4378 | 0.5000 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 0.1185 | 0.0024 |
+| XGBoost | 0.8117 | 0.7065 | 0.7811 | 0.7828 | 0.2993 | 0.1494 | 0.1255 | 15.6136 | 0.0100 |
+| MLP | 0.8155 | 0.6760 | 0.7637 | 0.7732 | 0.2686 | 0.1362 | 0.1356 | 124.9273 | 0.0204 |
+| K-Means | n/a | n/a | n/a | n/a | −0.0093 | 0.0003 | 0.3482 | 33.1175 | 0.0008 |
 
 The full table is also available as [model_comparison.csv](assets/figures/model_comparison.csv).
 
@@ -79,7 +79,7 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
   <figcaption>Figure 5: Training and cross-validation ROC AUC as the training set grows (training data only, same folds as the search). The shaded band is one standard deviation across folds.</figcaption>
 </figure>
 
-**Reading:** TBD (does the cross-validation curve still rise, and how large is the gap to the training curve for each model?)
+**Reading:** for XGBoost the training score falls from about 0.95 (1,600 samples) to about 0.83 (16,000) while the cross-validation score rises only from about 0.76 to 0.78. A gap of roughly 0.05 remains and the cross-validation curve is nearly flat, so more data would add little; the model is limited more by the features than by sample size. The MLP's training score stays near 0.80 (with a wide band at small sizes) and its cross-validation score is still rising, from about 0.75 to 0.77, with a smaller gap of about 0.025, so it may gain a little from more data. The largest training size is 16,000 because each of the three folds trains on two thirds of the 24,000 training rows.
 
 ## 7. Error and Residual Analysis
 
@@ -88,7 +88,7 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
   <figcaption>Figure 6: Test-set confusion matrices (top, normalised by true class) and residuals y &minus; P(default) (bottom) for each model.</figcaption>
 </figure>
 
-**Reading:** TBD (which class is missed more often, and how do the residuals of defaulters compare with those of non-defaulters?)
+**Reading:** both models are far better at recognising non-defaulters (recall 0.91 for XGBoost and 0.94 for the MLP) than defaulters (recall 0.48 and 0.36). XGBoost catches more defaulters at the cost of more false alarms, which is consistent with its tuned `scale_pos_weight` of 2.0. In the residual plots, non-defaulters sit close to zero on the negative side, whereas defaulters are spread widely, and many of them receive a low default probability (large positive residual). The MLP's defaulter residuals pile up near 0.9, meaning it is often confidently wrong on them.
 
 ## 8. Permutation Importance
 
@@ -97,11 +97,11 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
   <figcaption>Figure 7: Drop in test ROC AUC when one original input column is shuffled (5 repeats, top ten features). The whole pipeline is re-scored each time. The full list is in <a href="assets/figures/permutation_importance.csv">permutation_importance.csv</a>.</figcaption>
 </figure>
 
-**Reading:** TBD (which features matter most, and do the two models agree?)
+**Reading:** the two models agree closely. `PAY_0`, the most recent repayment status, is by far the most important feature, with a drop in ROC AUC of about 0.060 for XGBoost and 0.077 for the MLP. `LIMIT_BAL` and `PAY_2` come next for both (about 0.018 and 0.012 for XGBoost, 0.021 and 0.023 for the MLP). Later repayment statuses and bill and payment amounts matter much less. Credit limit and recent repayment behaviour therefore drive almost all of the predictive signal.
 
 ## 9. Discussion and Limitations
 
-- **Against the baseline:** TBD (how far XGBoost and the MLP improve on the majority-class dummy in macro F1 and ROC AUC; accuracy alone barely moves because of the imbalance).
-- **XGBoost versus MLP:** TBD (which wins on which metric, and the fit-time cost).
-- **K-Means:** TBD (whether the clusters line up with default; compact geometry in feature space is not the same as the default label).
-- **Caveats:** the models are compared on a single train/test split, so small differences between XGBoost and the MLP may not be significant. Silhouette, ARI and NMI for the supervised models are not directly comparable with K-Means' unsupervised scores.
+- **Against the baseline:** always predicting "no default" already gives 77.88% accuracy, so accuracy rises only to 81.17% (XGBoost) and 81.55% (MLP). The real gain shows in macro F1 (0.4378 to 0.7065 and 0.6760) and ROC AUC (0.5000 to 0.7811 and 0.7637).
+- **XGBoost versus MLP:** the MLP has marginally higher accuracy (0.8155 vs 0.8117), but XGBoost is better on macro F1 (0.7065 vs 0.6760) and ROC AUC (0.7811 vs 0.7637), finds more defaulters, and tunes and trains about 8 times faster (15.6 s vs 124.9 s). XGBoost's cross-validated and test ROC AUC agree closely (0.7828 and 0.7811), so there is no sign that tuning overfitted.
+- **K-Means:** two clusters give the highest silhouette (0.3482), yet ARI (−0.0093) and NMI (0.0003) show that the clusters carry almost no information about default. Compact geometry in feature space is not the same as the default label.
+- **Caveats:** the models are compared on a single train/test split, so the gaps between XGBoost and the MLP are modest and may not be significant. Silhouette, ARI and NMI for the supervised models are not comparable with K-Means' unsupervised scores. Predict times for XGBoost, the MLP and the dummy include preprocessing, because it sits in their pipelines, whereas K-Means' predict time covers the model only, so its inference time looks relatively faster than it really is.

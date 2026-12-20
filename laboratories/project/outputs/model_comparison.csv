@@ -1,4 +1,5 @@
-model_name,fit_time_sec,predict_time_sec,accuracy,f1_macro,roc_auc,ari,nmi,silhouette
-XGBoost,15.6289,0.0017,0.8117,0.7065,0.7811,0.2993,0.1494,0.1255
-MLP,119.6839,0.0206,0.8163,0.6678,0.7661,0.2604,0.1352,0.1493
-K-Means,27.8174,0.0008,,,,-0.0093,0.0003,0.3482
+model_name,fit_time_sec,predict_time_sec,accuracy,f1_macro,roc_auc,cv_roc_auc,ari,nmi,silhouette
+Dummy (most frequent),0.129,0.0024,0.7788,0.4378,0.5,0.5,0.0,0.0,0.0
+XGBoost,16.2651,0.0048,0.8117,0.7065,0.7811,0.7828,0.2993,0.1494,0.1255
+MLP,123.0871,0.0202,0.8155,0.676,0.7637,0.7732,0.2686,0.1362,0.1356
+K-Means,27.1262,0.0007,,,,,-0.0093,0.0003,0.3482

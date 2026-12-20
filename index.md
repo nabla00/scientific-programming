@@ -31,7 +31,7 @@ A series RC circuit (R = 10 kΩ, C = 1 µF, V<sub>s</sub> = 5 V, time constant �
 
 ### Data and Models: Default of Credit Card Clients
 
-Using the UCI "Default of Credit Card Clients" dataset (30,000 clients, binary default target), this part compares three methods: XGBoost, a neural network (MLP) and K-Means clustering. After hyperparameter tuning, MLP reaches the highest accuracy (0.8163 vs 0.8117), but XGBoost is better on the imbalance-sensitive metrics (macro F1 0.7065 vs 0.6678, ROC AUC 0.7811 vs 0.7661) and is about 7.7 times faster to tune and train (15.6 s vs 119.7 s). K-Means with two clusters finds geometrically compact groups (silhouette 0.3482) that do not line up with the default labels (ARI −0.0093, NMI 0.0003).
+Using the UCI "Default of Credit Card Clients" dataset (30,000 clients, binary default target), this part compares XGBoost and a neural network (MLP), each tuned by cross-validated random search inside a preprocessing pipeline, against a majority-class dummy baseline, and adds K-Means clustering. On a held-out test set the dummy scores 0.7788 accuracy and 0.4378 macro F1. XGBoost reaches 0.8117 accuracy, 0.7065 macro F1 and 0.7811 ROC AUC, while the MLP has marginally higher accuracy (0.8155) but lower macro F1 (0.6760) and ROC AUC (0.7637) and takes about 8 times longer to tune and train. The most recent repayment status is the dominant feature for both models. K-Means with two clusters finds compact groups (silhouette 0.3482) that do not line up with the default labels (ARI −0.0093, NMI 0.0003).
 
 </div>
 
