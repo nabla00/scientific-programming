@@ -56,6 +56,6 @@ Using the UCI "Default of Credit Card Clients" dataset (30,000 clients, binary d
   <a class="nav-card" href="code.md">
     <span class="nav-card-num">04 / REPRODUCIBILITY</span>
     <h3>Code and Statement</h3>
-    <p>Repository, how to run it, sources, and the AI-use statement.</p>
+    <p>Repository, how to run the code, and sources.</p>
   </a>
 </div>

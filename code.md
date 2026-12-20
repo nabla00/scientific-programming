@@ -1,29 +1,31 @@
 ---
 layout: default
 title: Code and Statement
-kicker: Reproducibility and Academic Integrity
-subtitle: Repository details, execution instructions, sources, and AI-use disclosure.
+kicker: Reproducibility
+subtitle: Repository details, how to run the code, and sources.
 ---
 
 ## 1. Repository
 
 <div class="panel">
-  <p><strong>GitHub repository:</strong> <a href="https://github.com/USERNAME/REPOSITORY" target="_blank" rel="noopener">https://github.com/USERNAME/REPOSITORY</a></p>
-  <p><strong>Language and libraries:</strong> Python 3, NumPy, SciPy, pandas, scikit-learn, XGBoost, Matplotlib</p>
+  <p><strong>GitHub repository:</strong> <a href="https://github.com/nabla00/scientific-programming" target="_blank" rel="noopener">github.com/nabla00/scientific-programming</a></p>
+  <p><strong>Language and libraries:</strong> Python 3, NumPy, scikit-learn, Matplotlib, XGBoost, Polars</p>
 </div>
 
 ## 2. How to Run It
 
+The `laboratories` folder has four folders: `lab1`, `lab2`, `lab3` and `project`. Each one contains a single self-contained `main.py` at `src/[NAME]/main.py`, where `[NAME]` is the folder name.
+
 ```bash
-git clone https://github.com/USERNAME/REPOSITORY.git
-cd REPOSITORY
+git clone https://github.com/nabla00/scientific-programming.git
+cd scientific-programming/laboratories/[NAME]
 
-python3 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+# Option 1
+uv run src/[NAME]/main.py
+
+# Option 2
+make
 ```
-
-The RC charging solver (RK4, forward Euler, analytical check) and the credit-default model comparison (XGBoost, MLP, K-Means) are run from the scripts in the repository.
 
 ## 3. Sources and References
 
@@ -32,11 +34,3 @@ The RC charging solver (RK4, forward Euler, analytical check) and the credit-def
 3. Chen, T. and Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. KDD '16.
 4. Pedregosa et al. (2011). Scikit-learn: Machine Learning in Python. JMLR 12.
 5. Course lecture notes, Weeks 6–12.
-
-## 4. AI-Use Statement
-
-<div class="panel">
-  <p><strong>Tools used:</strong> Claude (Anthropic), December 2026.</p>
-  <p><strong>Scope of use:</strong> assisting with the site structure, page layout and the wording of the page text from my own results, and regenerating the RC charging figure.</p>
-  <p><strong>Verification and authorship:</strong> <em>[Add in your own words how you checked the equations, code and results.]</em></p>
-</div>
