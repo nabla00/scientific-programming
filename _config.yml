@@ -1,0 +1,12 @@
+title: EEE213 - Scientific Programming
+description: Course portfolio of Beraat Durmaz
+markdown: kramdown
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: false
+exclude:
+  - README.md
+  - requirements.txt
+  - laboratories

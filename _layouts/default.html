@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ page.title }} | EEE213 Portfolio</title>
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+  {% if page.math %}<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>{% endif %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-title" href="{{ '/' | relative_url }}">EEE213 - Scientific Programming</a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>Main</a>
+        <a href="{{ '/numerical.html' | relative_url }}"{% if page.url contains 'numerical' %} aria-current="page"{% endif %}>Numerical Problem</a>
+        <a href="{{ '/model.html' | relative_url }}"{% if page.url contains 'model' %} aria-current="page"{% endif %}>Data &amp; Model</a>
+        <a href="{{ '/presentation.html' | relative_url }}"{% if page.url contains 'presentation' %} aria-current="page"{% endif %}>Presentation</a>
+        <a href="{{ '/code.html' | relative_url }}"{% if page.url contains 'code' %} aria-current="page"{% endif %}>Code &amp; Statement</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="page-header">
+      <p class="page-kicker">{{ page.kicker }}</p>
+      <h1>{{ page.heading | default: page.title }}</h1>
+      {% if page.subtitle %}<p class="page-subtitle">{{ page.subtitle }}</p>{% endif %}
+    </section>
+    {{ content }}
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>Beraat Durmaz | EEE213 · Scientific Programming</span>
+      <span>Hosted on GitHub Pages</span>
+    </div>
+  </footer>
+</body>
+</html>
