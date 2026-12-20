@@ -29,8 +29,14 @@ make
 
 ## 3. Sources and References
 
-1. Yeh, I-C. (2009). *Default of Credit Card Clients* [dataset]. UCI Machine Learning Repository. <https://doi.org/10.24432/C55S3H>. CC BY 4.0.
-2. Yageo RC0603FR-0710KL (10 kΩ resistor) and Murata GRM188R71E105KA12D (1 µF capacitor) datasheets.
-3. Chen, T. and Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. KDD '16.
-4. Pedregosa et al. (2011). Scikit-learn: Machine Learning in Python. JMLR 12.
-5. Course lecture notes, Weeks 6–12.
+[1] I.-C. Yeh, "Default of Credit Card Clients," UCI Machine Learning Repository, 2009. [Online]. Available: <https://doi.org/10.24432/C55S3H>. Licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>.
+
+[2] Yageo Corporation, "RC0603FR-0710KL: 10 kΩ, 1%, thick film chip resistor," datasheet.
+
+[3] Murata Manufacturing Co., Ltd., "GRM188R71E105KA12D: 1 µF multilayer ceramic capacitor," datasheet.
+
+[4] T. Chen and C. Guestrin, "XGBoost: A scalable tree boosting system," in *Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining*, San Francisco, CA, USA, 2016, pp. 785–794, doi: 10.1145/2939672.2939785.
+
+[5] F. Pedregosa *et al.*, "Scikit-learn: Machine learning in Python," *J. Mach. Learn. Res.*, vol. 12, pp. 2825–2830, 2011.
+
+[6] "EEE213 Scientific Programming, lecture notes, Weeks 6–12," Izmir Katip Celebi University, 2026.
