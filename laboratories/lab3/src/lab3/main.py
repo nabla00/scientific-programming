@@ -1,4 +1,5 @@
 import numpy as np
+import matplotlib.pyplot as plt
 
 def solve_euler(func, t0, y0, t_end, step_size):
     step_number = int(round((t_end - t0) / step_size))
@@ -111,4 +112,23 @@ print("t = 0.005 : V =", exact_voltages[0])
 print("t = 0.010 : V =", exact_voltages[1])
 print("t = 0.020 : V =", exact_voltages[2])
 print("t = 0.040 : V =", exact_voltages[3])
-print("V = 0.95 * Source Voltage : T =", exact_t95)
+
+t_dense = np.linspace(0.0, t_end, 400)
+v_exact_dense = [exact_solution_voltage(t, source_voltage, resistance, capacitance, initial_capacitor_voltage) for t in t_dense]
+
+fig, ax = plt.subplots(figsize=(8, 4.8), dpi=200)
+ax.plot(t_dense, v_exact_dense, color="#1f77b4", linewidth=2.2, label="Analytical")
+ax.plot(t_rk4, v_rk4, "o", color="#ff7f0e", markersize=4, label=f"RK4 (h = {rk4_step_size} s)")
+ax.plot(t_euler, v_euler, "--", color="#2ca02c", linewidth=1.5, label=f"Forward Euler (h = {euler_step_size} s)")
+ax.axhline(target_voltage, color="k", linestyle=":", linewidth=1)
+ax.axvline(rk4_t95, color="k", linestyle=":", linewidth=1)
+ax.annotate(f"t$_{{95}}$ = {rk4_t95:.6f} s", (rk4_t95, target_voltage), (rk4_t95 + 0.0006, 3.6),
+            arrowprops=dict(arrowstyle="->"))
+ax.set_xlabel("Time t (s)")
+ax.set_ylabel("Capacitor voltage $v_C$ (V)")
+ax.set_title("RC charging: RK4 vs Forward Euler vs analytical")
+ax.grid(alpha=0.3)
+ax.legend(loc="lower right")
+fig.tight_layout()
+fig.savefig("numerical-result.png")
+plt.show()
