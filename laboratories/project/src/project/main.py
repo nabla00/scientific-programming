@@ -14,6 +14,8 @@ import polars as pl
 from sklearn.preprocessing import LabelEncoder, StandardScaler, OneHotEncoder
 from sklearn.impute import SimpleImputer
 from sklearn.compose import ColumnTransformer
+from sklearn.base import clone
+from sklearn.dummy import DummyClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.neural_network import MLPClassifier
 from sklearn.cluster import KMeans
@@ -21,8 +23,11 @@ from sklearn.metrics import (
     accuracy_score, f1_score, roc_auc_score, roc_curve,
     adjusted_rand_score, normalized_mutual_info_score, silhouette_score
 )
-from sklearn.model_selection import train_test_split, RandomizedSearchCV
-from sklearn.datasets import make_classification
+from sklearn.model_selection import (
+    train_test_split, RandomizedSearchCV, StratifiedKFold, cross_val_score, learning_curve
+)
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import ConfusionMatrixDisplay
 import xgboost as xgb
 import matplotlib
 matplotlib.use("Agg")
@@ -35,12 +40,34 @@ import matplotlib.pyplot as plt
 DATA_FILE_PATH = "default-of-credit-card-clients.xls"
 TARGET_COLUMN = "default payment next month"
 RANDOM_STATE = 66 # Execute Order 66
+TEST_SIZE = 0.2
+CV_FOLDS = 3
+N_ITER_XGB = 35
+N_ITER_MLP = 25
+OUTPUT_DIR = "outputs"
+BASELINE_NAME = "Dummy (most frequent)"
+
+# One fixed fold definition shared by the dummy, both searches and the learning curves
+CV = StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
+
+def make_pipeline(preprocessor: ColumnTransformer, model) -> Pipeline:
+    """Preprocessing + model in ONE pipeline so every CV fold refits the preprocessing
+    on its own training part only (no leakage from the validation fold)."""
+    return Pipeline(steps=[("prep", clone(preprocessor)), ("model", model)])
+
+def prefix_params(params: dict) -> dict:
+    return {f"model__{k}": v for k, v in params.items()}
+
+def strip_params(params: dict) -> dict:
+    return {k.removeprefix("model__"): v for k, v in params.items()}
 
 def load_and_preprocess(
     file_path: str, target_col: str
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int, ColumnTransformer, list]:
     """
-    Load an Excel (.xls/.xlsx) file using Polars, preprocess the data, and split into train/test sets.
+    Load an Excel (.xls/.xlsx) file using Polars and split into train/test sets.
+    Returns RAW (unprocessed) splits plus an UNFITTED preprocessor, which is fitted
+    inside each model's Pipeline (and therefore inside every CV fold).
     """
     df = pl.read_excel(file_path, read_options={"header_row": 1})
 
@@ -88,11 +115,12 @@ def load_and_preprocess(
     if cast_exprs:
         X_df = X_df.with_columns(cast_exprs)
 
+    feature_names = list(X_df.columns)
     X = X_df.to_numpy()
 
-    # Split into train/test sets
+    # Split into train/test sets (stratified, fixed seed). The test set is touched only once, at the end.
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y_encoded, test_size=0.2, stratify=y_encoded, random_state=RANDOM_STATE
+        X, y_encoded, test_size=TEST_SIZE, stratify=y_encoded, random_state=RANDOM_STATE
     )
 
     # Build sequential Pipelines for numeric and categorical features
@@ -114,11 +142,7 @@ def load_and_preprocess(
 
     preprocessor = ColumnTransformer(transformers=transformers, remainder="drop")
 
-    # Fit on X_train only to avoid data leakage
-    X_train_processed = preprocessor.fit_transform(X_train).astype(np.float64)
-    X_test_processed = preprocessor.transform(X_test).astype(np.float64)
-
-    return X_train_processed, X_test_processed, y_train, y_test, n_classes
+    return X_train, X_test, y_train, y_test, n_classes, preprocessor, feature_names
 
 
 # =============================================================================
@@ -130,20 +154,102 @@ def compute_roc_auc(y_test: np.ndarray, proba: np.ndarray, n_classes: int) -> fl
         return float(roc_auc_score(y_test, proba[:, 1]))
     return float(roc_auc_score(y_test, proba, multi_class="ovr", average="weighted"))
 
-def run_xgboost(
-    X_train: np.ndarray, X_test: np.ndarray, y_train: np.ndarray,
-    y_test: np.ndarray, n_classes: int
+def scoring_for(n_classes: int) -> str:
+    return "roc_auc" if n_classes == 2 else "roc_auc_ovr_weighted"
+
+def evaluate_supervised(
+    name: str, model: Pipeline, X_test: np.ndarray, y_test: np.ndarray, n_classes: int,
+    fit_time_sec: float, cv_roc_auc: float, best_params: dict,
 ) -> dict:
+    """Score a fitted pipeline on the held-out test set (called once per model)."""
+    start_predict = time.perf_counter()
+    predictions = model.predict(X_test)
+    predict_time_sec = time.perf_counter() - start_predict
+
+    accuracy = accuracy_score(y_test, predictions)
+    f1_macro = f1_score(y_test, predictions, average="macro")
+    proba = model.predict_proba(X_test)
+    roc_auc = compute_roc_auc(y_test, proba, n_classes)
+
+    # ARI / NMI / silhouette treat the predicted classes as a partition of the (preprocessed) test data
+    X_test_processed = model.named_steps["prep"].transform(X_test)
+    ari = adjusted_rand_score(y_test, predictions)
+    nmi = normalized_mutual_info_score(y_test, predictions)
+    silhouette = silhouette_score(X_test_processed, predictions) if len(np.unique(predictions)) > 1 else 0.0
+
+    return {
+        "model_name": name,
+        "fit_time_sec": float(fit_time_sec),
+        "predict_time_sec": float(predict_time_sec),
+        "predictions": predictions,
+        "accuracy": float(accuracy),
+        "f1_macro": float(f1_macro),
+        "roc_auc": float(roc_auc),
+        "cv_roc_auc": None if cv_roc_auc is None else float(cv_roc_auc),
+        "ari": float(ari),
+        "nmi": float(nmi),
+        "silhouette": float(silhouette),
+        "y_proba": proba[:, 1] if n_classes == 2 else None,
+        "best_params": best_params,
+        "estimator": model,
+    }
+
+def run_search(name, pipeline, param_dist, n_iter, X_train, y_train, n_classes):
+    """Randomized, cross-validated hyperparameter search over the WHOLE pipeline."""
+    scoring = scoring_for(n_classes)
     start_fit = time.perf_counter()
+    search = RandomizedSearchCV(
+        estimator=pipeline,
+        param_distributions=prefix_params(param_dist),
+        n_iter=n_iter,
+        scoring=scoring,
+        cv=CV,
+        verbose=2,
+        random_state=RANDOM_STATE,
+        n_jobs=-1,
+    )
+    search.fit(X_train, y_train)
+    fit_time_sec = time.perf_counter() - start_fit
 
+    order = np.argsort(search.cv_results_["mean_test_score"])[::-1][:3]
+    print(f"\n[{name}] Top 3 CV Candidates:")
+    for rank, idx in enumerate(order, start=1):
+        score = search.cv_results_["mean_test_score"][idx]
+        params = strip_params(search.cv_results_["params"][idx])
+        print(f"  {rank}. mean {scoring}={score:.4f} | {params}")
+
+    return search, fit_time_sec
+
+
+def run_baseline(
+    preprocessor: ColumnTransformer, X_train: np.ndarray, X_test: np.ndarray,
+    y_train: np.ndarray, y_test: np.ndarray, n_classes: int
+) -> dict:
+    """Dummy baseline: always predicts the most frequent training class."""
+    pipeline = make_pipeline(preprocessor, DummyClassifier(strategy="most_frequent"))
+
+    start_fit = time.perf_counter()
+    cv_scores = cross_val_score(pipeline, X_train, y_train, scoring=scoring_for(n_classes), cv=CV)
+    pipeline.fit(X_train, y_train)
+    fit_time_sec = time.perf_counter() - start_fit
+
+    return evaluate_supervised(
+        BASELINE_NAME, pipeline, X_test, y_test, n_classes,
+        fit_time_sec, float(np.mean(cv_scores)), {},
+    )
+
+
+def run_xgboost(
+    preprocessor: ColumnTransformer, X_train: np.ndarray, X_test: np.ndarray,
+    y_train: np.ndarray, y_test: np.ndarray, n_classes: int
+) -> dict:
     eval_metric = "mlogloss" if n_classes > 2 else "logloss"
-    scoring = "roc_auc" if n_classes == 2 else "roc_auc_ovr_weighted"
 
-    base_model = xgb.XGBClassifier(
+    pipeline = make_pipeline(preprocessor, xgb.XGBClassifier(
         random_state=RANDOM_STATE,
         eval_metric=eval_metric,
         n_jobs=-1,
-    )
+    ))
 
     param_dist = {
         "n_estimators": [100, 200, 300, 400, 500],
@@ -158,72 +264,23 @@ def run_xgboost(
         "scale_pos_weight": [1.0, 1.5, 2.0, 3.0, 3.5, 4.0] if n_classes == 2 else [1.0],
     }
 
-    search = RandomizedSearchCV(
-        estimator=base_model,
-        param_distributions=param_dist,
-        n_iter=35,
-        scoring=scoring,
-        cv=3,
-        verbose=2,
-        random_state=RANDOM_STATE,
-        n_jobs=-1,
+    search, fit_time_sec = run_search("XGBoost", pipeline, param_dist, N_ITER_XGB, X_train, y_train, n_classes)
+    return evaluate_supervised(
+        "XGBoost", search.best_estimator_, X_test, y_test, n_classes,
+        fit_time_sec, search.best_score_, strip_params(search.best_params_),
     )
-    search.fit(X_train, y_train)
-    model = search.best_estimator_
-    best_params = search.best_params_
-    fit_time_sec = time.perf_counter() - start_fit
-
-    # Print top 3 hyperparameter combinations
-    order = np.argsort(search.cv_results_["mean_test_score"])[::-1][:3]
-    print("\n[XGBoost] Top 3 CV Candidates:")
-    for rank, idx in enumerate(order, start=1):
-        score = search.cv_results_["mean_test_score"][idx]
-        params = search.cv_results_["params"][idx]
-        print(f"  {rank}. mean {scoring}={score:.4f} | {params}")
-
-    start_predict = time.perf_counter()
-    predictions = model.predict(X_test)
-    predict_time_sec = time.perf_counter() - start_predict
-
-    accuracy = accuracy_score(y_test, predictions)
-    f1_macro = f1_score(y_test, predictions, average="macro")
-    proba = model.predict_proba(X_test)
-    roc_auc = compute_roc_auc(y_test, proba, n_classes)
-
-    ari = adjusted_rand_score(y_test, predictions)
-    nmi = normalized_mutual_info_score(y_test, predictions)
-    silhouette = silhouette_score(X_test, predictions) if len(np.unique(predictions)) > 1 else 0.0
-
-    return {
-        "model_name": "XGBoost",
-        "fit_time_sec": float(fit_time_sec),
-        "predict_time_sec": float(predict_time_sec),
-        "predictions": predictions,
-        "accuracy": float(accuracy),
-        "f1_macro": float(f1_macro),
-        "roc_auc": float(roc_auc),
-        "ari": float(ari),
-        "nmi": float(nmi),
-        "silhouette": float(silhouette),
-        "y_proba": proba[:, 1] if n_classes == 2 else None,
-        "best_params": best_params,
-    }
 
 
 def run_mlp(
-    X_train: np.ndarray, X_test: np.ndarray, y_train: np.ndarray,
-    y_test: np.ndarray, n_classes: int
+    preprocessor: ColumnTransformer, X_train: np.ndarray, X_test: np.ndarray,
+    y_train: np.ndarray, y_test: np.ndarray, n_classes: int
 ) -> dict:
-    start_fit = time.perf_counter()
-
-    scoring = "roc_auc" if n_classes == 2 else "roc_auc_ovr_weighted"
-
-    base_model = MLPClassifier(
+    pipeline = make_pipeline(preprocessor, MLPClassifier(
         max_iter=400,
         early_stopping=True,
         n_iter_no_change=15,
         random_state=RANDOM_STATE,
-    )
+    ))
 
     param_dist = {
         "hidden_layer_sizes": [
@@ -245,63 +302,23 @@ def run_mlp(
         "beta_2": [0.99, 0.999],
     }
 
-    search = RandomizedSearchCV(
-        estimator=base_model,
-        param_distributions=param_dist,
-        n_iter=25,
-        scoring=scoring,
-        cv=3,
-        verbose=2,
-        random_state=RANDOM_STATE,
-        n_jobs=-1,
+    search, fit_time_sec = run_search("MLP", pipeline, param_dist, N_ITER_MLP, X_train, y_train, n_classes)
+    return evaluate_supervised(
+        "MLP", search.best_estimator_, X_test, y_test, n_classes,
+        fit_time_sec, search.best_score_, strip_params(search.best_params_),
     )
-    search.fit(X_train, y_train)
-    model = search.best_estimator_
-    best_params = search.best_params_
-    fit_time_sec = time.perf_counter() - start_fit
-
-    # Print top 3 hyperparameter combinations
-    order = np.argsort(search.cv_results_["mean_test_score"])[::-1][:3]
-    print("\n[MLP] Top 3 CV Candidates:")
-    for rank, idx in enumerate(order, start=1):
-        score = search.cv_results_["mean_test_score"][idx]
-        params = search.cv_results_["params"][idx]
-        print(f"  {rank}. mean {scoring}={score:.4f} | {params}")
-
-    start_predict = time.perf_counter()
-    predictions = model.predict(X_test)
-    predict_time_sec = time.perf_counter() - start_predict
-
-    accuracy = accuracy_score(y_test, predictions)
-    f1_macro = f1_score(y_test, predictions, average="macro")
-    proba = model.predict_proba(X_test)
-    roc_auc = compute_roc_auc(y_test, proba, n_classes)
-
-    ari = adjusted_rand_score(y_test, predictions)
-    nmi = normalized_mutual_info_score(y_test, predictions)
-    silhouette = silhouette_score(X_test, predictions) if len(np.unique(predictions)) > 1 else 0.0
-
-    return {
-        "model_name": "MLP",
-        "fit_time_sec": float(fit_time_sec),
-        "predict_time_sec": float(predict_time_sec),
-        "predictions": predictions,
-        "accuracy": float(accuracy),
-        "f1_macro": float(f1_macro),
-        "roc_auc": float(roc_auc),
-        "ari": float(ari),
-        "nmi": float(nmi),
-        "silhouette": float(silhouette),
-        "y_proba": proba[:, 1] if n_classes == 2 else None,
-        "best_params": best_params,
-    }
 
 
 def run_kmeans(
-    X_train: np.ndarray, X_test: np.ndarray, y_train: np.ndarray,
-    y_test: np.ndarray, n_classes: int
+    preprocessor: ColumnTransformer, X_train: np.ndarray, X_test: np.ndarray,
+    y_train: np.ndarray, y_test: np.ndarray, n_classes: int
 ) -> dict:
     start_fit = time.perf_counter()
+
+    # K-Means uses no labels, so the preprocessing is simply fitted on the training features once
+    prep = clone(preprocessor).fit(X_train)
+    X_train_p = prep.transform(X_train).astype(np.float64)
+    X_test_p = prep.transform(X_test).astype(np.float64)
 
     best_model = None
     best_params = {}
@@ -309,7 +326,7 @@ def run_kmeans(
     candidates_log = []
 
     # Sample up to 5000 rows for silhouette evaluation to keep grid search fast
-    sample_size = min(5000, len(X_train))
+    sample_size = min(5000, len(X_train_p))
 
     for init in ["k-means++", "random"]:
         for algorithm in ["lloyd", "elkan"]:
@@ -325,10 +342,10 @@ def run_kmeans(
                             "max_iter": max_iter,
                         }
                         candidate = KMeans(random_state=RANDOM_STATE, **params)
-                        labels = candidate.fit_predict(X_train)
+                        labels = candidate.fit_predict(X_train_p)
                         if len(np.unique(labels)) > 1:
                             sil = silhouette_score(
-                                X_train, labels,
+                                X_train_p, labels,
                                 sample_size=sample_size,
                                 random_state=RANDOM_STATE,
                             )
@@ -348,12 +365,12 @@ def run_kmeans(
         print(f"  {rank}. silhouette={sil:.4f} | {params}")
 
     start_predict = time.perf_counter()
-    predictions = model.predict(X_test)
+    predictions = model.predict(X_test_p)
     predict_time_sec = time.perf_counter() - start_predict
 
     ari = adjusted_rand_score(y_test, predictions)
     nmi = normalized_mutual_info_score(y_test, predictions)
-    silhouette = silhouette_score(X_test, predictions) if len(np.unique(predictions)) > 1 else 0.0
+    silhouette = silhouette_score(X_test_p, predictions) if len(np.unique(predictions)) > 1 else 0.0
 
     return {
         "model_name": "K-Means",
@@ -363,6 +380,7 @@ def run_kmeans(
         "accuracy": None,
         "f1_macro": None,
         "roc_auc": None,
+        "cv_roc_auc": None,
         "ari": float(ari),
         "nmi": float(nmi),
         "silhouette": float(silhouette),
@@ -375,20 +393,23 @@ def run_kmeans(
 # =============================================================================
 
 def compare_models(results: list[dict]) -> pl.DataFrame:
+    def r4(v):
+        return round(v, 4) if v is not None else None
+
     data = []
     for result in results:
-        row = {
+        data.append({
             "model_name": result["model_name"],
-            "fit_time_sec": round(result["fit_time_sec"], 4),
-            "predict_time_sec": round(result["predict_time_sec"], 4),
-            "accuracy": round(result["accuracy"], 4) if result["accuracy"] is not None else None,
-            "f1_macro": round(result["f1_macro"], 4) if result["f1_macro"] is not None else None,
-            "roc_auc": round(result["roc_auc"], 4) if result["roc_auc"] is not None else None,
-            "ari": round(result["ari"], 4),
-            "nmi": round(result["nmi"], 4),
-            "silhouette": round(result["silhouette"], 4),
-        }
-        data.append(row)
+            "fit_time_sec": r4(result["fit_time_sec"]),
+            "predict_time_sec": r4(result["predict_time_sec"]),
+            "accuracy": r4(result["accuracy"]),
+            "f1_macro": r4(result["f1_macro"]),
+            "roc_auc": r4(result["roc_auc"]),
+            "cv_roc_auc": r4(result["cv_roc_auc"]),
+            "ari": r4(result["ari"]),
+            "nmi": r4(result["nmi"]),
+            "silhouette": r4(result["silhouette"]),
+        })
 
     return pl.DataFrame(data, schema={
         "model_name": pl.String,
@@ -397,6 +418,7 @@ def compare_models(results: list[dict]) -> pl.DataFrame:
         "accuracy": pl.Float64,
         "f1_macro": pl.Float64,
         "roc_auc": pl.Float64,
+        "cv_roc_auc": pl.Float64,
         "ari": pl.Float64,
         "nmi": pl.Float64,
         "silhouette": pl.Float64,
@@ -408,30 +430,47 @@ def compare_models(results: list[dict]) -> pl.DataFrame:
 # =============================================================================
 
 def export_presentation_metrics(
-    df: pl.DataFrame, output_dir: str = "outputs", results: list[dict] | None = None
+    df: pl.DataFrame, output_dir: str = OUTPUT_DIR, results: list[dict] | None = None,
+    setup: dict | None = None,
 ) -> None:
     os.makedirs(output_dir, exist_ok=True)
     df.write_csv(os.path.join(output_dir, "model_comparison.csv"))
 
     rows_by_name = {row["model_name"]: row for row in df.to_dicts()}
 
-    markdown_lines = [
-        "# Model Comparison Summary",
-        "",
-        "## Metrics Comparison Table",
-        "",
-        "| Model | Accuracy | F1 Macro | ROC AUC | ARI | NMI | Silhouette | Fit Time (s) | Predict Time (s) |",
-        "|-------|----------|----------|---------|-----|-----|------------|--------------|------------------|",
-    ]
+    def fmt(v, spec=".4f"):
+        return f"{v:{spec}}" if v is not None else "N/A"
+
+    markdown_lines = ["# Model Comparison Summary", ""]
+
+    if setup:
+        markdown_lines.extend([
+            "## Setup", "",
+            f"- **Split**: {setup['n_train']} train / {setup['n_test']} test "
+            f"(test_size={setup['test_size']}, stratified on the target, random_state={setup['seed']})",
+            f"- **Cross-validation**: {setup['cv_folds']}-fold stratified (shuffled, random_state={setup['seed']}), "
+            f"scoring={setup['scoring']}; the same folds are used for every model",
+            f"- **Random search iterations**: XGBoost {setup['n_iter_xgb']}, MLP {setup['n_iter_mlp']}",
+            "- **Test set**: used once per model, after all tuning decisions; permutation importance, "
+            "error analysis and plots are computed afterwards and drive no choices",
+            "",
+        ])
+
+    markdown_lines.extend([
+        "## Metrics Comparison Table", "",
+        "| Model | Accuracy | F1 Macro | ROC AUC (test) | ROC AUC (CV) | ARI | NMI | Silhouette | Fit Time (s) | Predict Time (s) |",
+        "|-------|----------|----------|----------------|--------------|-----|-----|------------|--------------|------------------|",
+    ])
 
     for row_dict in df.to_dicts():
-        model_name = row_dict["model_name"]
-        acc_str = f"{row_dict['accuracy']:.4f}" if row_dict["accuracy"] is not None else "N/A (Unsupervised)"
-        f1_str = f"{row_dict['f1_macro']:.4f}" if row_dict["f1_macro"] is not None else "N/A (Unsupervised)"
-        auc_str = f"{row_dict['roc_auc']:.4f}" if row_dict["roc_auc"] is not None else "N/A (Unsupervised)"
+        unsup = "N/A (Unsupervised)"
+        acc_str = fmt(row_dict["accuracy"]) if row_dict["accuracy"] is not None else unsup
+        f1_str = fmt(row_dict["f1_macro"]) if row_dict["f1_macro"] is not None else unsup
+        auc_str = fmt(row_dict["roc_auc"]) if row_dict["roc_auc"] is not None else unsup
+        cv_str = fmt(row_dict["cv_roc_auc"]) if row_dict["cv_roc_auc"] is not None else "N/A"
 
         markdown_lines.append(
-            f"| {model_name} | {acc_str} | {f1_str} | {auc_str} | "
+            f"| {row_dict['model_name']} | {acc_str} | {f1_str} | {auc_str} | {cv_str} | "
             f"{row_dict['ari']:.4f} | {row_dict['nmi']:.4f} | {row_dict['silhouette']:.4f} | "
             f"{row_dict['fit_time_sec']:.4f} | {row_dict['predict_time_sec']:.4f} |"
         )
@@ -439,9 +478,17 @@ def export_presentation_metrics(
     xgb_row = rows_by_name.get("XGBoost")
     mlp_row = rows_by_name.get("MLP")
     km_row = rows_by_name.get("K-Means")
+    base_row = rows_by_name.get(BASELINE_NAME)
 
     markdown_lines.extend(["", "## Key Takeaways", ""])
 
+    if base_row and xgb_row and mlp_row:
+        markdown_lines.append(
+            f"- **Dummy baseline**: always predicting the majority class gives {base_row['accuracy']:.2%} accuracy, "
+            f"{base_row['f1_macro']:.4f} macro F1 and {base_row['roc_auc']:.4f} ROC AUC. "
+            f"XGBoost improves macro F1 by {xgb_row['f1_macro'] - base_row['f1_macro']:+.4f} and MLP by "
+            f"{mlp_row['f1_macro'] - base_row['f1_macro']:+.4f}."
+        )
     if xgb_row and mlp_row:
         markdown_lines.append(
             f"- **Supervised Models (XGBoost vs. MLP)**: XGBoost achieved {xgb_row['accuracy']:.2%} accuracy "
@@ -454,8 +501,9 @@ def export_presentation_metrics(
             f"{km_row['silhouette']:.4f}, with ARI ({km_row['ari']:.4f}) and NMI ({km_row['nmi']:.4f}) "
             f"showing how closely geometric clusters align with true classes."
         )
-    fastest_fit = min(df.to_dicts(), key=lambda r: r["fit_time_sec"])
-    fastest_pred = min(df.to_dicts(), key=lambda r: r["predict_time_sec"])
+    model_rows = [r for r in df.to_dicts() if r["model_name"] != BASELINE_NAME]
+    fastest_fit = min(model_rows, key=lambda r: r["fit_time_sec"])
+    fastest_pred = min(model_rows, key=lambda r: r["predict_time_sec"])
     markdown_lines.append(
         f"- **Runtime Performance**: {fastest_fit['model_name']} tuned & trained fastest ({fastest_fit['fit_time_sec']:.4f}s), "
         f"and {fastest_pred['model_name']} had the fastest inference ({fastest_pred['predict_time_sec']:.4f}s)."
@@ -617,6 +665,115 @@ def generate_presentation_plots(
     return plot_paths
 
 # =============================================================================
+# 6. Diagnostics: Learning Curves, Error Analysis, Permutation Importance
+# =============================================================================
+# These run AFTER all tuning decisions. They only describe the final models and
+# do not feed back into any choice. They assume a binary target.
+
+def generate_learning_curves(
+    results: list[dict], X_train: np.ndarray, y_train: np.ndarray, n_classes: int,
+    output_dir: str = OUTPUT_DIR,
+) -> str:
+    """Cross-validated learning curves on the TRAINING set (no test data involved)."""
+    os.makedirs(output_dir, exist_ok=True)
+    scoring = scoring_for(n_classes)
+    supervised = [r for r in results if r.get("estimator") is not None]
+
+    fig, axes = plt.subplots(1, len(supervised), figsize=(6 * len(supervised), 4.8), sharey=True, squeeze=False)
+    for ax, res in zip(axes[0], supervised):
+        sizes, train_scores, val_scores = learning_curve(
+            res["estimator"], X_train, y_train,
+            train_sizes=np.linspace(0.1, 1.0, 5), cv=CV, scoring=scoring, n_jobs=-1,
+        )
+        for scores, label, color in [(train_scores, "Training", "#1f77b4"), (val_scores, "Cross-validation", "#ff7f0e")]:
+            mean, std = scores.mean(axis=1), scores.std(axis=1)
+            ax.plot(sizes, mean, "o-", color=color, label=label)
+            ax.fill_between(sizes, mean - std, mean + std, color=color, alpha=0.15)
+        ax.set_title(f"Learning Curve: {res['model_name']}", fontsize=13)
+        ax.set_xlabel("Training samples", fontsize=11)
+        ax.grid(alpha=0.35)
+        ax.legend(loc="lower right")
+    axes[0][0].set_ylabel(f"{scoring} score", fontsize=11)
+
+    path = os.path.join(output_dir, "learning_curves.png")
+    fig.tight_layout()
+    fig.savefig(path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return path
+
+
+def generate_error_analysis(
+    results: list[dict], y_test: np.ndarray, n_classes: int, output_dir: str = OUTPUT_DIR
+) -> str | None:
+    """Confusion matrices (top) and residual y - P(class 1) histograms (bottom) on the test set."""
+    if n_classes != 2:
+        print("Skipping error analysis: only implemented for binary targets.")
+        return None
+    os.makedirs(output_dir, exist_ok=True)
+    supervised = [r for r in results if r.get("y_proba") is not None]
+
+    fig, axes = plt.subplots(2, len(supervised), figsize=(5.5 * len(supervised), 9), squeeze=False)
+    for col, res in enumerate(supervised):
+        ConfusionMatrixDisplay.from_predictions(
+            y_test, res["predictions"], normalize="true", values_format=".2f",
+            cmap="Blues", colorbar=False, ax=axes[0][col],
+        )
+        axes[0][col].set_title(f"{res['model_name']}: Confusion Matrix (row-normalised)", fontsize=12)
+
+        residuals = y_test - res["y_proba"]
+        axes[1][col].hist(residuals[y_test == 0], bins=40, alpha=0.65, label="True class 0", color="#1f77b4")
+        axes[1][col].hist(residuals[y_test == 1], bins=40, alpha=0.65, label="True class 1", color="#ff7f0e")
+        axes[1][col].axvline(0, color="k", linewidth=1)
+        axes[1][col].set_title(f"{res['model_name']}: Residuals (y - predicted probability)", fontsize=12)
+        axes[1][col].set_xlabel("Residual", fontsize=11)
+        axes[1][col].set_ylabel("Count", fontsize=11)
+        axes[1][col].legend()
+        axes[1][col].grid(alpha=0.35)
+
+    path = os.path.join(output_dir, "error_analysis.png")
+    fig.tight_layout()
+    fig.savefig(path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return path
+
+
+def generate_permutation_importance(
+    results: list[dict], X_test: np.ndarray, y_test: np.ndarray, feature_names: list,
+    n_classes: int, output_dir: str = OUTPUT_DIR, top_k: int = 10,
+) -> tuple[str, str]:
+    """Permutation importance of the ORIGINAL input columns (the whole pipeline is re-scored
+    with one raw column shuffled at a time), measured as the drop in ROC AUC on the test set."""
+    os.makedirs(output_dir, exist_ok=True)
+    scoring = scoring_for(n_classes)
+    supervised = [r for r in results if r.get("estimator") is not None]
+
+    rows = []
+    fig, axes = plt.subplots(1, len(supervised), figsize=(6.5 * len(supervised), 5.5), squeeze=False)
+    for ax, res in zip(axes[0], supervised):
+        pi = permutation_importance(
+            res["estimator"], X_test, y_test, scoring=scoring,
+            n_repeats=5, random_state=RANDOM_STATE, n_jobs=-1,
+        )
+        for name, mean, std in zip(feature_names, pi.importances_mean, pi.importances_std):
+            rows.append({"model_name": res["model_name"], "feature": str(name),
+                         "importance_mean": float(mean), "importance_std": float(std)})
+        top = np.argsort(pi.importances_mean)[::-1][:top_k][::-1]
+        ax.barh([str(feature_names[i]) for i in top], pi.importances_mean[top],
+                xerr=pi.importances_std[top], color="#1f77b4" if res["model_name"] == "XGBoost" else "#ff7f0e")
+        ax.set_title(f"Permutation Importance: {res['model_name']}", fontsize=13)
+        ax.set_xlabel(f"Drop in {scoring} (test set, 5 repeats)", fontsize=11)
+        ax.grid(axis="x", alpha=0.35)
+
+    png_path = os.path.join(output_dir, "permutation_importance.png")
+    fig.tight_layout()
+    fig.savefig(png_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+    csv_path = os.path.join(output_dir, "permutation_importance.csv")
+    pl.DataFrame(rows).write_csv(csv_path)
+    return png_path, csv_path
+
+# =============================================================================
 # Main Entry Point
 # =============================================================================
 
@@ -628,7 +785,7 @@ print(f"\nLoading data from: {DATA_FILE_PATH}")
 print(f"Target column: {TARGET_COLUMN}")
 print(f"Random state: {RANDOM_STATE}")
 
-X_train, X_test, y_train, y_test, n_classes = load_and_preprocess(
+X_train, X_test, y_train, y_test, n_classes, preprocessor, feature_names = load_and_preprocess(
     DATA_FILE_PATH, TARGET_COLUMN
 )
 
@@ -636,25 +793,43 @@ print("\nData loaded successfully!")
 print(f"  - Training samples: {len(y_train)}")
 print(f"  - Test samples: {len(y_test)}")
 print(f"  - Number of classes: {n_classes}")
-print(f"  - X_train shape: {X_train.shape}")
-print(f"  - X_test shape: {X_test.shape}")
+print(f"  - X_train shape (raw): {X_train.shape}")
+print(f"  - X_test shape (raw): {X_test.shape}")
 
-xgb_result = run_xgboost(X_train, X_test, y_train, y_test, n_classes)
-mlp_result = run_mlp(X_train, X_test, y_train, y_test, n_classes)
-kmeans_result = run_kmeans(X_train, X_test, y_train, y_test, n_classes)
+baseline_result = run_baseline(preprocessor, X_train, X_test, y_train, y_test, n_classes)
+xgb_result = run_xgboost(preprocessor, X_train, X_test, y_train, y_test, n_classes)
+mlp_result = run_mlp(preprocessor, X_train, X_test, y_train, y_test, n_classes)
+kmeans_result = run_kmeans(preprocessor, X_train, X_test, y_train, y_test, n_classes)
 
 results = [xgb_result, mlp_result, kmeans_result]
-comparison_df = compare_models(results)
+comparison_df = compare_models([baseline_result] + results)
 
 print("\nComparison DataFrame:")
 pl.Config.set_tbl_cols(-1)
 print(comparison_df)
 
-# Export presentation metrics (now includes best hyperparameters)
-export_presentation_metrics(comparison_df, results=results)
+setup_info = {
+    "n_train": len(y_train), "n_test": len(y_test), "test_size": TEST_SIZE, "seed": RANDOM_STATE,
+    "cv_folds": CV_FOLDS, "scoring": scoring_for(n_classes),
+    "n_iter_xgb": N_ITER_XGB, "n_iter_mlp": N_ITER_MLP,
+}
+
+# Export presentation metrics (includes setup, dummy baseline and best hyperparameters)
+export_presentation_metrics(comparison_df, results=results, setup=setup_info)
 
 # Generate presentation plots
 plot_paths = generate_presentation_plots(results, y_test)
+
+# Diagnostics on the final models (learning curves, error analysis, permutation importance)
+supervised_results = [xgb_result, mlp_result]
+plot_paths.append(generate_learning_curves(supervised_results, X_train, y_train, n_classes))
+error_path = generate_error_analysis(supervised_results, y_test, n_classes)
+if error_path:
+    plot_paths.append(error_path)
+pi_png, pi_csv = generate_permutation_importance(
+    supervised_results, X_test, y_test, feature_names, n_classes
+)
+plot_paths.append(pi_png)
 
 # Print saved file paths
 print("\n" + "=" * 70)
@@ -663,7 +838,6 @@ print("=" * 70)
 for path in plot_paths:
     print(f"  - {path}")
 
-csv_path = os.path.join("outputs", "model_comparison.csv")
-md_path = os.path.join("outputs", "presentation_summary.md")
-print(f"  - {csv_path}")
-print(f"  - {md_path}")
+for name in ("model_comparison.csv", "presentation_summary.md"):
+    print(f"  - {os.path.join(OUTPUT_DIR, name)}")
+print(f"  - {pi_csv}")

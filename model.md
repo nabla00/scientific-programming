@@ -2,7 +2,7 @@
 layout: default
 title: Data and Model
 kicker: Week 10
-subtitle: XGBoost, neural network (MLP) and K-Means clustering on the Default of Credit Card Clients dataset.
+subtitle: XGBoost and a neural network (MLP) compared with a dummy baseline on the Default of Credit Card Clients dataset, plus K-Means clustering.
 ---
 
 ## 1. Documented Dataset
@@ -12,27 +12,45 @@ subtitle: XGBoost, neural network (MLP) and K-Means clustering on the Default of
 | **Source** | Yeh, I-C. (2009). *Default of Credit Card Clients* [dataset]. UCI Machine Learning Repository. <https://doi.org/10.24432/C55S3H> |
 | **Licence** | Creative Commons Attribution 4.0 (CC BY 4.0); attribution to the dataset creator is required |
 | **Size and features** | 30,000 credit card clients in Taiwan, 23 input features (credit limit, demographics, six months of repayment status, bill amounts and payment amounts), binary target: default payment next month |
-| **Class balance** | About 22% of clients default, so accuracy alone is a weak yardstick (always predicting "no default" scores about 78%) |
+| **Class balance** | About 22% of clients default, so accuracy alone is a weak yardstick |
 
-## 2. Methods and Tuned Hyperparameters
+## 2. EDA and Preprocessing Decisions
 
-Three methods were compared. XGBoost and the MLP are supervised classifiers; K-Means is unsupervised and was fitted without labels.
+- The `ID` column is dropped because it is an identifier with no predictive meaning.
+- Rows with a missing target would be dropped, since they cannot be used for training or scoring.
+- `SEX`, `EDUCATION`, `MARRIAGE` and the `PAY_*` columns are stored as integer codes and are kept as numeric features.
+- Missing numeric values are filled with the training median, then every feature is standardised, because the MLP and K-Means depend on feature scale.
+- The target is encoded as 0/1 and the roughly 22% minority class is not resampled; class imbalance is handled by stratifying the split and tuning XGBoost's `scale_pos_weight`.
+- All preprocessing sits inside each model's pipeline, so it is refitted on the training part of every cross-validation fold and nothing leaks from the validation fold.
+
+## 3. Split Rule and Random Seed
+
+The data are split once into 24,000 training and 6,000 test rows (80/20), stratified on the target, with `random_state = 66`. The test set is used only once per model, after all tuning decisions are finished. The learning curves, permutation importance and error analysis below describe the final models and drive no further choices.
+
+## 4. Baseline, Models and Cross-Validated Search
+
+- **Dummy baseline:** always predicts the most frequent training class (no default).
+- **XGBoost and MLP:** each is one `Pipeline` (preprocessing, then the model) tuned by `RandomizedSearchCV` with 3-fold stratified, shuffled cross-validation (seed 66), scoring ROC AUC. XGBoost tries 35 random configurations and the MLP 25. The dummy, both searches and the learning curves use the same folds.
+- **K-Means:** unsupervised, with two clusters. It never sees labels, so its settings are chosen by silhouette score on the training data, and the preprocessing is fitted on the training features.
 
 | Model | Best hyperparameters |
 |---|---|
-| XGBoost | `subsample` 0.8, `scale_pos_weight` 2.0, `reg_lambda` 0.5, `reg_alpha` 0.01, `n_estimators` 100, `min_child_weight` 5, `max_depth` 5, `learning_rate` 0.05, `gamma` 0.3, `colsample_bytree` 0.5 |
-| MLP | `solver` adam, `learning_rate_init` 0.001, `learning_rate` adaptive, `hidden_layer_sizes` (256,), `beta_1` 0.85, `beta_2` 0.999, `batch_size` 64, `alpha` 0.0001, `activation` tanh |
-| K-Means | `n_clusters` 2, `init` k-means++, `algorithm` lloyd, `n_init` 10, `tol` 0.001, `max_iter` 300 |
+| XGBoost | **TBD** (copy from `presentation_summary.md` after rerunning) |
+| MLP | **TBD** |
+| K-Means | **TBD** |
 
-## 3. Results
+## 5. Results
 
-| Model | Accuracy | F1 macro | ROC AUC | ARI | NMI | Silhouette | Fit time (s) | Predict time (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| XGBoost | 0.8117 | 0.7065 | 0.7811 | 0.2993 | 0.1494 | 0.1255 | 15.6289 | 0.0017 |
-| MLP | 0.8163 | 0.6678 | 0.7661 | 0.2604 | 0.1352 | 0.1493 | 119.6839 | 0.0206 |
-| K-Means | n/a | n/a | n/a | −0.0093 | 0.0003 | 0.3482 | 27.8174 | 0.0008 |
+All rows use the same test split and the same ROC AUC cross-validation folds. Fit time covers tuning plus training.
 
-Fit time covers hyperparameter tuning plus training. The full table is also available as [model_comparison.csv](assets/figures/model_comparison.csv).
+| Model | Accuracy | F1 macro | ROC AUC (test) | ROC AUC (CV) | ARI | NMI | Silhouette | Fit time (s) | Predict time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Dummy (most frequent) | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| XGBoost | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| MLP | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| K-Means | n/a | n/a | n/a | n/a | TBD | TBD | TBD | TBD | TBD |
+
+The full table is also available as [model_comparison.csv](assets/figures/model_comparison.csv).
 
 <figure>
   <img src="assets/figures/supervised_metrics_comparison.png" alt="Bar chart of accuracy, macro F1 and ROC AUC for tuned XGBoost and MLP">
@@ -40,13 +58,13 @@ Fit time covers hyperparameter tuning plus training. The full table is also avai
 </figure>
 
 <figure>
-  <img src="assets/figures/roc_curves.png" alt="ROC curves of tuned XGBoost (AUC 0.7811) and MLP (AUC 0.7661)">
-  <figcaption>Figure 2: ROC curves. XGBoost (AUC 0.7811) lies above the MLP (AUC 0.7661) over most of the false-positive range.</figcaption>
+  <img src="assets/figures/roc_curves.png" alt="ROC curves of tuned XGBoost and MLP">
+  <figcaption>Figure 2: ROC curves of the tuned XGBoost and MLP on the test set.</figcaption>
 </figure>
 
 <figure>
-  <img src="assets/figures/clustering_metrics_comparison.png" alt="Bar chart of ARI, NMI and silhouette for all three models">
-  <figcaption>Figure 3: ARI, NMI and silhouette for all models. For XGBoost and MLP these treat the predicted classes as a partition of the test data.</figcaption>
+  <img src="assets/figures/clustering_metrics_comparison.png" alt="Bar chart of ARI, NMI and silhouette for the three models">
+  <figcaption>Figure 3: ARI, NMI and silhouette. For XGBoost and MLP these treat the predicted classes as a partition of the test data.</figcaption>
 </figure>
 
 <figure>
@@ -54,9 +72,36 @@ Fit time covers hyperparameter tuning plus training. The full table is also avai
   <figcaption>Figure 4: Tuning and training time (left) and inference time (right).</figcaption>
 </figure>
 
-## 4. Discussion and Limitations
+## 6. Learning Curves
 
-- **Supervised models:** MLP has slightly higher accuracy (0.8163 vs 0.8117), but XGBoost is better on macro F1 (0.7065 vs 0.6678) and ROC AUC (0.7811 vs 0.7661), which matter more with about 22% positives. XGBoost also tunes and trains about 7.7 times faster and predicts about 12 times faster.
-- **Baseline context:** both accuracies sit only a few points above the roughly 78% majority-class rate, so the gain over a trivial predictor is modest. The ROC AUC of about 0.77 to 0.78 shows real but limited separability.
-- **K-Means:** two clusters give the highest silhouette (0.3482), yet ARI (−0.0093) and NMI (0.0003) show the clusters carry almost no information about default. Compact geometry in feature space is not the same as the default label.
-- **Caveats:** differences between XGBoost and MLP are small and come from a single split, so they should not be over-read. Silhouette, ARI and NMI for the supervised models are not directly comparable with K-Means' unsupervised scores.
+<figure>
+  <img src="assets/figures/learning_curves.png" alt="Training and cross-validation ROC AUC versus training set size for XGBoost and MLP">
+  <figcaption>Figure 5: Training and cross-validation ROC AUC as the training set grows (training data only, same folds as the search). The shaded band is one standard deviation across folds.</figcaption>
+</figure>
+
+**Reading:** TBD (does the cross-validation curve still rise, and how large is the gap to the training curve for each model?)
+
+## 7. Error and Residual Analysis
+
+<figure>
+  <img src="assets/figures/error_analysis.png" alt="Confusion matrices and residual histograms for XGBoost and MLP">
+  <figcaption>Figure 6: Test-set confusion matrices (top, normalised by true class) and residuals y &minus; P(default) (bottom) for each model.</figcaption>
+</figure>
+
+**Reading:** TBD (which class is missed more often, and how do the residuals of defaulters compare with those of non-defaulters?)
+
+## 8. Permutation Importance
+
+<figure>
+  <img src="assets/figures/permutation_importance.png" alt="Top ten permutation importances for XGBoost and MLP">
+  <figcaption>Figure 7: Drop in test ROC AUC when one original input column is shuffled (5 repeats, top ten features). The whole pipeline is re-scored each time. The full list is in <a href="assets/figures/permutation_importance.csv">permutation_importance.csv</a>.</figcaption>
+</figure>
+
+**Reading:** TBD (which features matter most, and do the two models agree?)
+
+## 9. Discussion and Limitations
+
+- **Against the baseline:** TBD (how far XGBoost and the MLP improve on the majority-class dummy in macro F1 and ROC AUC; accuracy alone barely moves because of the imbalance).
+- **XGBoost versus MLP:** TBD (which wins on which metric, and the fit-time cost).
+- **K-Means:** TBD (whether the clusters line up with default; compact geometry in feature space is not the same as the default label).
+- **Caveats:** the models are compared on a single train/test split, so small differences between XGBoost and the MLP may not be significant. Silhouette, ARI and NMI for the supervised models are not directly comparable with K-Means' unsupervised scores.

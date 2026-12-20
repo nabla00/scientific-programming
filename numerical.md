@@ -71,4 +71,4 @@ Starting from Kirchhoff's voltage law V<sub>s</sub> = I·R + v<sub>C</sub> and t
 
 ## 6. Conclusion
 
-RK4 with h = 1 ms reproduces the RC charging curve to about 10<sup>−7</sup> V with only 40 steps, while forward Euler needs a smaller step and still deviates by up to about 0.047 V. The 95% rise time is about 3τ = 0.02996 s. Physically, the capacitor charges exponentially and reaches about 95% of the supply after roughly three time constants (3τ = 30 ms). A limitation is that the model is an ideal lumped circuit with constant R and C, so real parasitics, tolerances and temperature effects are not included.
+RK4 with h = 1 ms reproduces the RC charging curve to about 10<sup>−7</sup> V with only 40 steps, while forward Euler needs a smaller step and still deviates by up to about 0.047 V. The 95% rise time is about 3τ = 0.02996 s.
