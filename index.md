@@ -23,7 +23,7 @@ subtitle: 3rd Term · 2026-2027 Fall — Course project and portfolio site.
 
 ### Numerical Problem: RC Capacitor Charging
 
-A series RC circuit (R = 10 kΩ, C = 1 µF, V<sub>s</sub> = 5 V, time constant τ = 10 ms) is modelled by the first-order ODE dv<sub>C</sub>/dt = (V<sub>s</sub> − v<sub>C</sub>)/(RC) with v<sub>C</sub>(0) = 0 V. The capacitor voltage at 5, 10, 20 and 40 ms and the 95% rise time are computed with fourth-order Runge–Kutta (h = 1 ms) and compared with forward Euler (h = 0.5 ms). RK4 gives 1.96735 V, 3.16060 V, 4.32332 V and 4.90842 V and t<sub>95</sub> ≈ 0.02996 s, agreeing with the analytical solution to better than 10<sup>−6</sup> V, whereas forward Euler is off by up to about 0.047 V. Step halving and the closed-form solution serve as independent checks.
+A series RC circuit (R = 10 kΩ, C = 1 µF, V<sub>s</sub> = 5 V, time constant τ = 10 ms) is modelled by the first-order ODE dv<sub>C</sub>/dt = (V<sub>s</sub> − v<sub>C</sub>)/(RC) with v<sub>C</sub>(0) = 0 V. The capacitor voltage at 5, 10, 20 and 40 ms and the 95% rise time are computed with fourth-order Runge–Kutta (h = 1 ms) and compared with forward Euler (h = 0.5 ms). RK4 gives 1.96735 V, 3.16060 V, 4.32332 V and 4.90842 V and t<sub>95</sub> ≈ 0.02996 s, agreeing with the analytical solution to within 2 × 10<sup>−6</sup> V at all four times, whereas forward Euler is off by up to about 0.047 V. Step halving and the closed-form solution serve as independent checks.
 
 </div>
 

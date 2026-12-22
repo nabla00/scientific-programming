@@ -66,7 +66,7 @@ Starting from Kirchhoff's voltage law V<sub>s</sub> = I·R + v<sub>C</sub> and t
 
 ## 5. Independent Check
 
-- **Analytical solution:** the exact values above agree with RK4 to five decimals. At t = 0.040 s the RK4 error is 3.3 × 10<sup>−7</sup> V, and t<sub>95</sub> = 0.029957 s versus 0.029959 s from RK4. The small difference comes from the linear interpolation, not the integrator.
+- **Analytical solution:** the exact values above agree with RK4 to five decimals. The RK4 error is between 3.3 × 10<sup>−7</sup> V (at 0.040 s) and 1.7 × 10<sup>−6</sup> V (at 0.010 s) at the four times, and t<sub>95</sub> = 0.029957 s versus 0.029959 s from RK4. The small difference comes from the linear interpolation, not the integrator.
 - **Step halving:** halving the Euler step from 0.0005 s to 0.00025 s roughly halves the error at 0.040 s (0.00900 V to 0.00454 V), confirming first-order convergence. Halving the RK4 step drops that error from 3.3 × 10<sup>−7</sup> V to 2.0 × 10<sup>−8</sup> V, consistent with fourth-order convergence.
 
 ## 6. Interpretation, Claim and Limitation

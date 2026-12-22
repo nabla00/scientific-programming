@@ -29,7 +29,7 @@ make
 
 ## 3. Sources and References
 
-[1] I.-C. Yeh, "Default of Credit Card Clients," UCI Machine Learning Repository, 2009. [Online]. Available: <https://doi.org/10.24432/C55S3H>. Licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>.
+[1] I. Yeh, "Default of Credit Card Clients," UCI Machine Learning Repository, 2009. [Online]. Available: <https://doi.org/10.24432/C55S3H>. Licensed under CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>.
 
 [2] Yageo Corporation, "RC0603FR-0710KL: 10 kΩ, 1%, thick film chip resistor," datasheet.
 

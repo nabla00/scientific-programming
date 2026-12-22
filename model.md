@@ -9,7 +9,7 @@ subtitle: XGBoost and a neural network (MLP) compared with a dummy baseline on t
 
 | Item | Documentation |
 |---|---|
-| **Source** | I.-C. Yeh, "Default of Credit Card Clients," UCI Machine Learning Repository, 2009 [1]. [Online]. Available: <https://doi.org/10.24432/C55S3H> |
+| **Source** | I. Yeh, "Default of Credit Card Clients," UCI Machine Learning Repository, 2009 [1]. [Online]. Available: <https://doi.org/10.24432/C55S3H> |
 | **Licence** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Conditions met by crediting the author, linking the DOI and licence (here and on the Code and Statement page), and stating the changes made: the `ID` column is dropped, missing values are imputed and features are standardised. No endorsement by the author is implied. |
 | **Size and features** | 30,000 credit card clients in Taiwan, 23 input features (credit limit, demographics, six months of repayment status, bill amounts and payment amounts), binary target: default payment next month |
 | **Class balance** | About 22% of clients default, so accuracy alone is a weak yardstick |

@@ -9,19 +9,19 @@
 
 ## Metrics Comparison Table
 
-| Model | Accuracy | F1 Macro | ROC AUC (test) | ROC AUC (CV) | ARI | NMI | Silhouette | Fit Time (s) | Predict Time (s) |
+| Model | Accuracy | F1 Macro | ROC AUC (test) | ROC AUC (CV mean ± sd) | ARI | NMI | Silhouette | Fit Time (s) | Predict Time (s) |
 |-------|----------|----------|----------------|--------------|-----|-----|------------|--------------|------------------|
-| Dummy (most frequent) | 0.7788 | 0.4378 | 0.5000 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 0.1290 | 0.0024 |
-| XGBoost | 0.8117 | 0.7065 | 0.7811 | 0.7828 | 0.2993 | 0.1494 | 0.1255 | 16.2651 | 0.0048 |
-| MLP | 0.8155 | 0.6760 | 0.7637 | 0.7732 | 0.2686 | 0.1362 | 0.1356 | 123.0871 | 0.0202 |
-| K-Means | N/A (Unsupervised) | N/A (Unsupervised) | N/A (Unsupervised) | N/A | -0.0093 | 0.0003 | 0.3482 | 27.1262 | 0.0007 |
+| Dummy (most frequent) | 0.7788 | 0.4378 | 0.5000 | 0.5000 ± 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.1103 | 0.0023 |
+| XGBoost | 0.8117 | 0.7065 | 0.7811 | 0.7828 ± 0.0056 | 0.2993 | 0.1494 | 0.1255 | 16.6921 | 0.0200 |
+| MLP | 0.8155 | 0.6760 | 0.7637 | 0.7732 ± 0.0004 | 0.2686 | 0.1362 | 0.1356 | 128.4793 | 0.0202 |
+| K-Means | N/A (Unsupervised) | N/A (Unsupervised) | N/A (Unsupervised) | N/A | -0.0093 | 0.0003 | 0.3482 | 48.7056 | 0.0038 |
 
 ## Key Takeaways
 
 - **Dummy baseline**: always predicting the majority class gives 77.88% accuracy, 0.4378 macro F1 and 0.5000 ROC AUC. XGBoost improves macro F1 by +0.2687 and MLP by +0.2382.
-- **Supervised Models (XGBoost vs. MLP)**: XGBoost achieved 81.17% accuracy (0.7811 ROC AUC) in 16.2651s, while MLP achieved 81.55% accuracy (0.7637 ROC AUC) in 123.0871s.
+- **Supervised Models (XGBoost vs. MLP)**: XGBoost achieved 81.17% accuracy (0.7811 ROC AUC) in 16.6921s, while MLP achieved 81.55% accuracy (0.7637 ROC AUC) in 128.4793s.
 - **K-Means Clustering**: Without labels, K-Means produced a silhouette score of 0.3482, with ARI (-0.0093) and NMI (0.0003) showing how closely geometric clusters align with true classes.
-- **Runtime Performance**: XGBoost tuned & trained fastest (16.2651s), and K-Means had the fastest inference (0.0007s).
+- **Runtime Performance**: XGBoost tuned & trained fastest (16.6921s), and K-Means had the fastest inference (0.0038s).
 
 ## Best Hyperparameters Found
 

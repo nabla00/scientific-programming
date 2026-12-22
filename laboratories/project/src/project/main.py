@@ -159,7 +159,7 @@ def scoring_for(n_classes: int) -> str:
 
 def evaluate_supervised(
     name: str, model: Pipeline, X_test: np.ndarray, y_test: np.ndarray, n_classes: int,
-    fit_time_sec: float, cv_roc_auc: float, best_params: dict,
+    fit_time_sec: float, cv_roc_auc: float, cv_roc_auc_std: float, best_params: dict,
 ) -> dict:
     """Score a fitted pipeline on the held-out test set (called once per model)."""
     start_predict = time.perf_counter()
@@ -186,6 +186,7 @@ def evaluate_supervised(
         "f1_macro": float(f1_macro),
         "roc_auc": float(roc_auc),
         "cv_roc_auc": None if cv_roc_auc is None else float(cv_roc_auc),
+        "cv_roc_auc_std": None if cv_roc_auc_std is None else float(cv_roc_auc_std),
         "ari": float(ari),
         "nmi": float(nmi),
         "silhouette": float(silhouette),
@@ -235,7 +236,7 @@ def run_baseline(
 
     return evaluate_supervised(
         BASELINE_NAME, pipeline, X_test, y_test, n_classes,
-        fit_time_sec, float(np.mean(cv_scores)), {},
+        fit_time_sec, float(np.mean(cv_scores)), float(np.std(cv_scores)), {},
     )
 
 
@@ -267,7 +268,8 @@ def run_xgboost(
     search, fit_time_sec = run_search("XGBoost", pipeline, param_dist, N_ITER_XGB, X_train, y_train, n_classes)
     return evaluate_supervised(
         "XGBoost", search.best_estimator_, X_test, y_test, n_classes,
-        fit_time_sec, search.best_score_, strip_params(search.best_params_),
+        fit_time_sec, search.best_score_, search.cv_results_["std_test_score"][search.best_index_],
+        strip_params(search.best_params_),
     )
 
 
@@ -305,7 +307,8 @@ def run_mlp(
     search, fit_time_sec = run_search("MLP", pipeline, param_dist, N_ITER_MLP, X_train, y_train, n_classes)
     return evaluate_supervised(
         "MLP", search.best_estimator_, X_test, y_test, n_classes,
-        fit_time_sec, search.best_score_, strip_params(search.best_params_),
+        fit_time_sec, search.best_score_, search.cv_results_["std_test_score"][search.best_index_],
+        strip_params(search.best_params_),
     )
 
 
@@ -381,6 +384,7 @@ def run_kmeans(
         "f1_macro": None,
         "roc_auc": None,
         "cv_roc_auc": None,
+        "cv_roc_auc_std": None,
         "ari": float(ari),
         "nmi": float(nmi),
         "silhouette": float(silhouette),
@@ -406,6 +410,7 @@ def compare_models(results: list[dict]) -> pl.DataFrame:
             "f1_macro": r4(result["f1_macro"]),
             "roc_auc": r4(result["roc_auc"]),
             "cv_roc_auc": r4(result["cv_roc_auc"]),
+            "cv_roc_auc_std": r4(result["cv_roc_auc_std"]),
             "ari": r4(result["ari"]),
             "nmi": r4(result["nmi"]),
             "silhouette": r4(result["silhouette"]),
@@ -419,6 +424,7 @@ def compare_models(results: list[dict]) -> pl.DataFrame:
         "f1_macro": pl.Float64,
         "roc_auc": pl.Float64,
         "cv_roc_auc": pl.Float64,
+        "cv_roc_auc_std": pl.Float64,
         "ari": pl.Float64,
         "nmi": pl.Float64,
         "silhouette": pl.Float64,
@@ -458,7 +464,7 @@ def export_presentation_metrics(
 
     markdown_lines.extend([
         "## Metrics Comparison Table", "",
-        "| Model | Accuracy | F1 Macro | ROC AUC (test) | ROC AUC (CV) | ARI | NMI | Silhouette | Fit Time (s) | Predict Time (s) |",
+        "| Model | Accuracy | F1 Macro | ROC AUC (test) | ROC AUC (CV mean ± sd) | ARI | NMI | Silhouette | Fit Time (s) | Predict Time (s) |",
         "|-------|----------|----------|----------------|--------------|-----|-----|------------|--------------|------------------|",
     ])
 
@@ -467,7 +473,8 @@ def export_presentation_metrics(
         acc_str = fmt(row_dict["accuracy"]) if row_dict["accuracy"] is not None else unsup
         f1_str = fmt(row_dict["f1_macro"]) if row_dict["f1_macro"] is not None else unsup
         auc_str = fmt(row_dict["roc_auc"]) if row_dict["roc_auc"] is not None else unsup
-        cv_str = fmt(row_dict["cv_roc_auc"]) if row_dict["cv_roc_auc"] is not None else "N/A"
+        cv_str = (f"{row_dict['cv_roc_auc']:.4f} ± {row_dict['cv_roc_auc_std']:.4f}"
+                  if row_dict["cv_roc_auc"] is not None else "N/A")
 
         markdown_lines.append(
             f"| {row_dict['model_name']} | {acc_str} | {f1_str} | {auc_str} | {cv_str} | "
