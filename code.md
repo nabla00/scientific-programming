@@ -39,20 +39,20 @@ make
 
 ## 4. AI-Use Statement
 
-### Gemini (Google)
+### Gemini by Google
 
-**Used for:** creating the initial GitHub Pages site, the code for the laboratories (lab1 to lab3) and the Week 10 slides; researching models and datasets for the project; explaining systems so that I could understand them better; and, at the very end, checking the project code written by Qwen and fixing its bugs.
+**Used For**: Creating the initial GitHub pages site, the code for the laboratories spanning lab1 to lab3, and the Week 10 slides; researching models and datasets for the project; explaining models and mechanism so they could be understood better; checking the project code written by Qwen to fix bugs.
 
-**How it was checked:** the code for laboratories 1 to 3 was read and rewritten by hand as my own reinterpretation, and the Week 10 slides were recreated from scratch.
+**How it was checked**: The code for laboratories 1 to 3 was read and rewriten by hand. Week 10 slides were recreated from scratch.
 
-### Claude (Anthropic)
+### Claude by Anthropic
 
-**Used for:** updating the GitHub Pages site, updating the project code and adding improvements, adding the Matplotlib plot to the lab 3 script, and helping to draft the answers to the questions in the project documents.
+**Used For**: Updating the GitHub pages site, updating the project code to add improvements, adding the Matplotlib plot to the lab3 script, and helping draft answers to the project google forms answers.
 
-**How it was checked:** the code was read and understood, although the final version was not changed by hand. The answers were rewritten by me, and parts of the GitHub Pages site were rewritten.
+**How it was checked**: The code was read and understood, although the final version wasn't changed by hands. The answers were rewritten, GitHub pages were read and checked, alongside parts of it being rewritten by hand.
 
-### Qwen (Alibaba)
+### Qwen by Alibaba
 
-**Used for:** creating the Python code for the project.
+**Used for**: Creating the initial Python code for the project.
 
-**How it was checked:** after being fixed by Gemini and improved by Claude, the code was checked and understood by me.
+**How it was checked**: After bug fixes by Gemini and improvements by Claude, the code was checked and understood.
