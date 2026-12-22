@@ -38,7 +38,7 @@ Starting from Kirchhoff's voltage law V<sub>s</sub> = I·R + v<sub>C</sub> and t
 
 - **Algorithm:** explicit fourth-order Runge–Kutta (RK4), benchmarked against forward Euler. t<sub>95</sub> is extracted by linear interpolation across the step that crosses 4.75 V.
 - **Steps:** v<sub>C</sub>(0) = 0 V at t<sub>0</sub> = 0 s. RK4 uses h = 0.0010 s (40 steps); forward Euler uses h = 0.0005 s (80 steps).
-- **Final time and stability:** t<sub>end</sub> = 0.040 s (4τ). Both schemes are explicit, so no iteration tolerance is needed, and both steps are well inside the stability limit h < 2RC = 0.020 s.
+- **Final time and stability:** t<sub>end</sub> = 0.040 s (4τ). Both schemes are explicit, so no iteration tolerance is needed, and both steps are well inside the stability limit h < 2RC = 0.020 s. Because the methods are explicit, there is no convergence criterion; accuracy is judged by step halving and the analytical solution (Section 5).
 
 ## 4. Numerical Results
 
@@ -69,6 +69,12 @@ Starting from Kirchhoff's voltage law V<sub>s</sub> = I·R + v<sub>C</sub> and t
 - **Analytical solution:** the exact values above agree with RK4 to five decimals. At t = 0.040 s the RK4 error is 3.3 × 10<sup>−7</sup> V, and t<sub>95</sub> = 0.029957 s versus 0.029959 s from RK4. The small difference comes from the linear interpolation, not the integrator.
 - **Step halving:** halving the Euler step from 0.0005 s to 0.00025 s roughly halves the error at 0.040 s (0.00900 V to 0.00454 V), confirming first-order convergence. Halving the RK4 step drops that error from 3.3 × 10<sup>−7</sup> V to 2.0 × 10<sup>−8</sup> V, consistent with fourth-order convergence.
 
-## 6. Conclusion
+## 6. Interpretation, Claim and Limitation
 
-RK4 with h = 1 ms reproduces the RC charging curve to about 10<sup>−7</sup> V with only 40 steps, while forward Euler needs a smaller step and still deviates by up to about 0.047 V. The 95% rise time is about 3τ = 0.02996 s.
+**Physical meaning:** the capacitor charges exponentially and reaches 95% of the supply after about three time constants (3τ = 30 ms; t₉₅ = 0.02996 s).
+
+**Claim:** RK4 reproduces the RC charging curve far more accurately than forward Euler.
+
+**Evidence:** at t = 0.040 s the error against the analytical solution is 3.3 × 10<sup>−7</sup> V for RK4 (h = 1 ms) versus 0.009 V for forward Euler (h = 0.5 ms), and Euler's error reaches about 0.047 V at 0.010 s (Section 4 table).
+
+**Limitation:** the model is an idealised lumped circuit with constant R and C and an ideal source, so real parasitics, component tolerances and temperature effects are not modelled.

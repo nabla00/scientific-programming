@@ -101,6 +101,13 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
 
 ## 9. Discussion and Limitations
 
+**Claim:** XGBoost beats the MLP on the imbalance-sensitive metrics.
+
+**Evidence:** ROC AUC 0.7811 vs 0.7637 and macro F1 0.7065 vs 0.6760 on the test set (Section 5), with cross-validated ROC AUC 0.7828 vs 0.7732.
+
+**Limitation:** the comparison rests on a single train/test split and three cross-validation folds, so the gaps are modest and may not be statistically significant.
+
+
 - **Against the baseline:** always predicting "no default" already gives 77.88% accuracy, so accuracy rises only to 81.17% (XGBoost) and 81.55% (MLP). The real gain shows in macro F1 (0.4378 to 0.7065 and 0.6760) and ROC AUC (0.5000 to 0.7811 and 0.7637).
 - **XGBoost versus MLP:** the MLP has marginally higher accuracy (0.8155 vs 0.8117), but XGBoost is better on macro F1 (0.7065 vs 0.6760) and ROC AUC (0.7811 vs 0.7637), finds more defaulters, and tunes and trains about 8 times faster (15.6 s vs 124.9 s). XGBoost's cross-validated and test ROC AUC agree closely (0.7828 and 0.7811), so there is no sign that tuning overfitted.
 - **K-Means:** two clusters give the highest silhouette (0.3482), yet ARI (−0.0093) and NMI (0.0003) show that the clusters carry almost no information about default. Compact geometry in feature space is not the same as the default label.
