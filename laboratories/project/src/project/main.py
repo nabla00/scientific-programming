@@ -1,8 +1,8 @@
 """
-Machine Learning Project: XGBoost, MLP, and K-Means Models
+Machine Learning Project: XGBoost, Neural Network, and K-Means Models
 ===========================================================================
 This module trains, optimizes (via hyperparameter search), compares, and tests
-three models (XGBoost, Neural Network MLP, and K-Means Clustering) on an Excel
+three models (XGBoost, Neural Network, and K-Means Clustering) on an Excel
 dataset using Polars, NumPy, Scikit-learn, and XGBoost.
 """
 
@@ -19,6 +19,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.neural_network import MLPClassifier
 from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
 from sklearn.metrics import (
     accuracy_score, f1_score, roc_auc_score, roc_curve,
     adjusted_rand_score, normalized_mutual_info_score, silhouette_score
@@ -304,9 +305,9 @@ def run_mlp(
         "beta_2": [0.99, 0.999],
     }
 
-    search, fit_time_sec = run_search("MLP", pipeline, param_dist, N_ITER_MLP, X_train, y_train, n_classes)
+    search, fit_time_sec = run_search("Neural Network", pipeline, param_dist, N_ITER_MLP, X_train, y_train, n_classes)
     return evaluate_supervised(
-        "MLP", search.best_estimator_, X_test, y_test, n_classes,
+        "Neural Network", search.best_estimator_, X_test, y_test, n_classes,
         fit_time_sec, search.best_score_, search.cv_results_["std_test_score"][search.best_index_],
         strip_params(search.best_params_),
     )
@@ -390,6 +391,8 @@ def run_kmeans(
         "silhouette": float(silhouette),
         "y_proba": None,
         "best_params": best_params,
+        "X_test_processed": X_test_p,
+        "cluster_centers": model.cluster_centers_,
     }
 
 # =============================================================================
@@ -456,7 +459,7 @@ def export_presentation_metrics(
             f"(test_size={setup['test_size']}, stratified on the target, random_state={setup['seed']})",
             f"- **Cross-validation**: {setup['cv_folds']}-fold stratified (shuffled, random_state={setup['seed']}), "
             f"scoring={setup['scoring']}; the same folds are used for every model",
-            f"- **Random search iterations**: XGBoost {setup['n_iter_xgb']}, MLP {setup['n_iter_mlp']}",
+            f"- **Random search iterations**: XGBoost {setup['n_iter_xgb']}, Neural Network {setup['n_iter_mlp']}",
             "- **Test set**: used once per model, after all tuning decisions; permutation importance, "
             "error analysis and plots are computed afterwards and drive no choices",
             "",
@@ -483,7 +486,7 @@ def export_presentation_metrics(
         )
 
     xgb_row = rows_by_name.get("XGBoost")
-    mlp_row = rows_by_name.get("MLP")
+    mlp_row = rows_by_name.get("Neural Network")
     km_row = rows_by_name.get("K-Means")
     base_row = rows_by_name.get(BASELINE_NAME)
 
@@ -493,13 +496,13 @@ def export_presentation_metrics(
         markdown_lines.append(
             f"- **Dummy baseline**: always predicting the majority class gives {base_row['accuracy']:.2%} accuracy, "
             f"{base_row['f1_macro']:.4f} macro F1 and {base_row['roc_auc']:.4f} ROC AUC. "
-            f"XGBoost improves macro F1 by {xgb_row['f1_macro'] - base_row['f1_macro']:+.4f} and MLP by "
+            f"XGBoost improves macro F1 by {xgb_row['f1_macro'] - base_row['f1_macro']:+.4f} and Neural Network by "
             f"{mlp_row['f1_macro'] - base_row['f1_macro']:+.4f}."
         )
     if xgb_row and mlp_row:
         markdown_lines.append(
-            f"- **Supervised Models (XGBoost vs. MLP)**: XGBoost achieved {xgb_row['accuracy']:.2%} accuracy "
-            f"({xgb_row['roc_auc']:.4f} ROC AUC) in {xgb_row['fit_time_sec']:.4f}s, while MLP achieved "
+            f"- **Supervised Models (XGBoost vs. Neural Network)**: XGBoost achieved {xgb_row['accuracy']:.2%} accuracy "
+            f"({xgb_row['roc_auc']:.4f} ROC AUC) in {xgb_row['fit_time_sec']:.4f}s, while Neural Network achieved "
             f"{mlp_row['accuracy']:.2%} accuracy ({mlp_row['roc_auc']:.4f} ROC AUC) in {mlp_row['fit_time_sec']:.4f}s."
         )
     if km_row:
@@ -533,7 +536,7 @@ def generate_presentation_plots(
     plot_paths = []
     results_by_name = {r["model_name"]: r for r in results}
 
-    # 1. Supervised metrics comparison (XGBoost vs MLP only)
+    # 1. Supervised metrics comparison (XGBoost vs Neural Network only)
     supervised_metrics = ["accuracy", "f1_macro", "roc_auc"]
     supervised_labels = ["Accuracy", "F1 Macro", "ROC AUC"]
     x = np.arange(len(supervised_metrics))
@@ -541,14 +544,14 @@ def generate_presentation_plots(
 
     fig, ax = plt.subplots(figsize=(9, 5.5))
     xgb_res = results_by_name.get("XGBoost")
-    mlp_res = results_by_name.get("MLP")
+    mlp_res = results_by_name.get("Neural Network")
 
     if xgb_res and mlp_res:
         xgb_vals = [xgb_res[m] for m in supervised_metrics]
         mlp_vals = [mlp_res[m] for m in supervised_metrics]
 
         bars_xgb = ax.bar(x - width / 2, xgb_vals, width, label="XGBoost", color="#1f77b4")
-        bars_mlp = ax.bar(x + width / 2, mlp_vals, width, label="MLP", color="#ff7f0e")
+        bars_mlp = ax.bar(x + width / 2, mlp_vals, width, label="Neural Network", color="#ff7f0e")
 
         for bar in bars_xgb:
             h = bar.get_height()
@@ -647,7 +650,7 @@ def generate_presentation_plots(
     plt.close(fig)
     plot_paths.append(runtime_path)
 
-    # 4. ROC curves comparison (XGBoost vs MLP)
+    # 4. ROC curves comparison (XGBoost vs Neural Network)
     fig, ax = plt.subplots(figsize=(8, 6.5))
     for res in results:
         if res.get("y_proba") is not None:
@@ -658,7 +661,7 @@ def generate_presentation_plots(
     ax.plot([0, 1], [0, 1], "k--", linewidth=1, label="Random Baseline (AUC = 0.5000)")
     ax.set_xlabel("False Positive Rate", fontsize=11)
     ax.set_ylabel("True Positive Rate", fontsize=11)
-    ax.set_title("ROC Curves (Tuned): XGBoost vs. MLP", fontsize=13)
+    ax.set_title("ROC Curves (Tuned): XGBoost vs. Neural Network", fontsize=13)
     ax.legend(loc="lower right")
     ax.grid(alpha=0.35)
     ax.set_xlim(0, 1)
@@ -780,12 +783,78 @@ def generate_permutation_importance(
     pl.DataFrame(rows).write_csv(csv_path)
     return png_path, csv_path
 
+def generate_kmeans_cluster_plot(
+    kmeans_result: dict, y_test: np.ndarray, feature_names: list, n_classes: int,
+    output_dir: str = OUTPUT_DIR, top_k: int = 5,
+) -> tuple[str, str | None]:
+    """Dot plot of the test set projected to 2-D with PCA: the clusters K-Means finds (left)
+    next to the true default / no-default labels (right). Also writes a cluster profile CSV
+    (cluster centres in standardised units, largest differences first)."""
+    os.makedirs(output_dir, exist_ok=True)
+    X = kmeans_result["X_test_processed"]
+    clusters = np.asarray(kmeans_result["predictions"])
+
+    pca = PCA(n_components=2, random_state=RANDOM_STATE)
+    coords = pca.fit_transform(X)
+    var = pca.explained_variance_ratio_
+
+    names = {0: "No default", 1: "Default"} if n_classes == 2 else {k: f"Class {k}" for k in range(n_classes)}
+    cluster_colors = ["#2ca02c", "#9467bd", "#8c564b", "#e377c2"]
+    label_colors = {0: "#1f77b4", 1: "#d62728"}
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.8), sharex=True, sharey=True)
+
+    for k in np.unique(clusters):
+        mask = clusters == k
+        rate = y_test[mask].mean() if n_classes == 2 else float("nan")
+        label = f"Cluster {k} (n = {mask.sum()}" + (f", {rate:.1%} default)" if n_classes == 2 else ")")
+        axes[0].scatter(coords[mask, 0], coords[mask, 1], s=7, alpha=0.4,
+                        color=cluster_colors[int(k) % len(cluster_colors)], label=label)
+    axes[0].set_title("Clusters found by K-Means", fontsize=13)
+
+    for c in range(n_classes):  # last class is drawn on top so the minority class stays visible
+        mask = y_test == c
+        axes[1].scatter(coords[mask, 0], coords[mask, 1], s=7, alpha=0.4,
+                        color=label_colors.get(c, None), label=f"{names[c]} (n = {mask.sum()})")
+    axes[1].set_title("True labels", fontsize=13)
+
+    for ax in axes:
+        ax.set_xlabel(f"Principal component 1 ({var[0]:.1%} of variance)", fontsize=11)
+        ax.grid(alpha=0.3)
+        ax.legend(loc="upper right", markerscale=3)
+    axes[0].set_ylabel(f"Principal component 2 ({var[1]:.1%} of variance)", fontsize=11)
+
+    png_path = os.path.join(output_dir, "kmeans_clusters.png")
+    fig.tight_layout()
+    fig.savefig(png_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+    # Which (standardised) features separate the two clusters?
+    csv_path = None
+    centers = kmeans_result["cluster_centers"]
+    if centers.shape[1] == len(feature_names) and centers.shape[0] == 2:
+        diff = centers[1] - centers[0]
+        order = np.argsort(np.abs(diff))[::-1]
+        profile = pl.DataFrame({
+            "feature": [str(feature_names[i]) for i in order],
+            "cluster_0_center": [float(centers[0][i]) for i in order],
+            "cluster_1_center": [float(centers[1][i]) for i in order],
+            "difference": [float(diff[i]) for i in order],
+        })
+        csv_path = os.path.join(output_dir, "kmeans_cluster_profile.csv")
+        profile.write_csv(csv_path)
+        print("\n[K-Means] Features that differ most between the two cluster centres (standardised units):")
+        for i in order[:top_k]:
+            print(f"  {feature_names[i]}: cluster 0 = {centers[0][i]:+.2f}, cluster 1 = {centers[1][i]:+.2f}")
+
+    return png_path, csv_path
+
 # =============================================================================
 # Main Entry Point
 # =============================================================================
 
 print("=" * 70)
-print("Machine Learning Project: XGBoost, MLP, and K-Means Models (Tuned)")
+print("Machine Learning Project: XGBoost, Neural Network, and K-Means Models (Tuned)")
 print("=" * 70)
 
 print(f"\nLoading data from: {DATA_FILE_PATH}")
@@ -833,6 +902,8 @@ plot_paths.append(generate_learning_curves(supervised_results, X_train, y_train,
 error_path = generate_error_analysis(supervised_results, y_test, n_classes)
 if error_path:
     plot_paths.append(error_path)
+cluster_png, cluster_csv = generate_kmeans_cluster_plot(kmeans_result, y_test, feature_names, n_classes)
+plot_paths.append(cluster_png)
 pi_png, pi_csv = generate_permutation_importance(
     supervised_results, X_test, y_test, feature_names, n_classes
 )
@@ -848,3 +919,5 @@ for path in plot_paths:
 for name in ("model_comparison.csv", "presentation_summary.md"):
     print(f"  - {os.path.join(OUTPUT_DIR, name)}")
 print(f"  - {pi_csv}")
+if cluster_csv:
+    print(f"  - {cluster_csv}")

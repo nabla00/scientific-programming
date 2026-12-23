@@ -2,7 +2,7 @@
 layout: default
 title: Data and Model
 kicker: Week 10
-subtitle: XGBoost and a neural network (MLP) compared with a dummy baseline on the Default of Credit Card Clients dataset, plus K-Means clustering.
+subtitle: XGBoost and a Neural Network compared with a dummy baseline on the Default of Credit Card Clients dataset, plus K-Means clustering.
 ---
 
 ## 1. Documented Dataset
@@ -19,7 +19,7 @@ subtitle: XGBoost and a neural network (MLP) compared with a dummy baseline on t
 - The `ID` column is dropped because it is an identifier with no predictive meaning.
 - Rows with a missing target would be dropped, since they cannot be used for training or scoring.
 - `SEX`, `EDUCATION`, `MARRIAGE` and the `PAY_*` columns are stored as integer codes and are kept as numeric features.
-- Missing numeric values are filled with the training median, then every feature is standardised, because the MLP and K-Means depend on feature scale.
+- Missing numeric values are filled with the training median, then every feature is standardised, because the Neural Network and K-Means depend on feature scale.
 - The target is encoded as 0/1 and the roughly 22% minority class is not resampled; class imbalance is handled by stratifying the split and tuning XGBoost's `scale_pos_weight`.
 - All preprocessing sits inside each model's pipeline, so it is refitted on the training part of every cross-validation fold and nothing leaks from the validation fold.
 
@@ -30,13 +30,13 @@ The data are split once into 24,000 training and 6,000 test rows (80/20), strati
 ## 4. Baseline, Models and Cross-Validated Search
 
 - **Dummy baseline:** always predicts the most frequent training class (no default).
-- **XGBoost and MLP:** each is one `Pipeline` (preprocessing, then the model) tuned by `RandomizedSearchCV` with 3-fold stratified, shuffled cross-validation (seed 66), scoring ROC AUC. XGBoost tries 35 random configurations and the MLP 25. The dummy, both searches and the learning curves use the same folds.
+- **XGBoost and Neural Network:** each is one `Pipeline` (preprocessing, then the model) tuned by `RandomizedSearchCV` with 3-fold stratified, shuffled cross-validation (seed 66), scoring ROC AUC. XGBoost tries 35 random configurations and the Neural Network 25. The dummy, both searches and the learning curves use the same folds.
 - **K-Means:** unsupervised, with two clusters. It never sees labels, so its settings are chosen by silhouette score on the training data, and the preprocessing is fitted on the training features.
 
 | Model | Best hyperparameters |
 |---|---|
 | XGBoost | `subsample` 0.8, `scale_pos_weight` 2.0, `reg_lambda` 0.5, `reg_alpha` 0.01, `n_estimators` 100, `min_child_weight` 5, `max_depth` 5, `learning_rate` 0.05, `gamma` 0.3, `colsample_bytree` 0.5 |
-| MLP | `solver` adam, `learning_rate_init` 0.001, `learning_rate` constant, `hidden_layer_sizes` (128, 64, 32, 16), `beta_1` 0.9, `beta_2` 0.99, `batch_size` 32, `alpha` 0.00001, `activation` tanh |
+| Neural Network | `solver` adam, `learning_rate_init` 0.001, `learning_rate` constant, `hidden_layer_sizes` (128, 64, 32, 16), `beta_1` 0.9, `beta_2` 0.99, `batch_size` 32, `alpha` 0.00001, `activation` tanh |
 | K-Means | `n_clusters` 2, `init` k-means++, `algorithm` lloyd, `n_init` 10, `tol` 0.001, `max_iter` 300 |
 
 ## 5. Results
@@ -47,24 +47,24 @@ All rows use the same test split and the same ROC AUC cross-validation folds. Fi
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Dummy (most frequent) | 0.7788 | 0.4378 | 0.5000 | 0.5000 | 0.0000 | 0.0000 | 0.0000 | 0.1185 | 0.0024 |
 | XGBoost | 0.8117 | 0.7065 | 0.7811 | 0.7828 | 0.2993 | 0.1494 | 0.1255 | 15.6136 | 0.0100 |
-| MLP | 0.8155 | 0.6760 | 0.7637 | 0.7732 | 0.2686 | 0.1362 | 0.1356 | 124.9273 | 0.0204 |
+| Neural Network | 0.8155 | 0.6760 | 0.7637 | 0.7732 | 0.2686 | 0.1362 | 0.1356 | 124.9273 | 0.0204 |
 | K-Means | n/a | n/a | n/a | n/a | −0.0093 | 0.0003 | 0.3482 | 33.1175 | 0.0008 |
 
 The full table is also available as [model_comparison.csv](assets/figures/model_comparison.csv).
 
 <figure>
-  <img src="assets/figures/supervised_metrics_comparison.png" alt="Bar chart of accuracy, macro F1 and ROC AUC for tuned XGBoost and MLP">
+  <img src="assets/figures/supervised_metrics_comparison.png" alt="Bar chart of accuracy, macro F1 and ROC AUC for tuned XGBoost and Neural Network">
   <figcaption>Figure 1: Accuracy, macro F1 and ROC AUC of the tuned supervised models.</figcaption>
 </figure>
 
 <figure>
-  <img src="assets/figures/roc_curves.png" alt="ROC curves of tuned XGBoost and MLP">
-  <figcaption>Figure 2: ROC curves of the tuned XGBoost and MLP on the test set.</figcaption>
+  <img src="assets/figures/roc_curves.png" alt="ROC curves of tuned XGBoost and Neural Network">
+  <figcaption>Figure 2: ROC curves of the tuned XGBoost and Neural Network on the test set.</figcaption>
 </figure>
 
 <figure>
   <img src="assets/figures/clustering_metrics_comparison.png" alt="Bar chart of ARI, NMI and silhouette for the three models">
-  <figcaption>Figure 3: ARI, NMI and silhouette. For XGBoost and MLP these treat the predicted classes as a partition of the test data.</figcaption>
+  <figcaption>Figure 3: ARI, NMI and silhouette. For XGBoost and Neural Network these treat the predicted classes as a partition of the test data.</figcaption>
 </figure>
 
 <figure>
@@ -75,40 +75,49 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
 ## 6. Learning Curves
 
 <figure>
-  <img src="assets/figures/learning_curves.png" alt="Training and cross-validation ROC AUC versus training set size for XGBoost and MLP">
+  <img src="assets/figures/learning_curves.png" alt="Training and cross-validation ROC AUC versus training set size for XGBoost and Neural Network">
   <figcaption>Figure 5: Training and cross-validation ROC AUC as the training set grows (training data only, same folds as the search). The shaded band is one standard deviation across folds.</figcaption>
 </figure>
 
-**Reading:** for XGBoost the training score falls from about 0.95 (1,600 samples) to about 0.83 (16,000) while the cross-validation score rises only from about 0.76 to 0.78. A gap of roughly 0.05 remains and the cross-validation curve is nearly flat, so more data would add little; the model is limited more by the features than by sample size. The MLP's training score stays near 0.80 (with a wide band at small sizes) and its cross-validation score is still rising, from about 0.75 to 0.77, with a smaller gap of about 0.025, so it may gain a little from more data. The largest training size is 16,000 because each of the three folds trains on two thirds of the 24,000 training rows.
+**Reading:** for XGBoost the training score falls from about 0.95 (1,600 samples) to about 0.83 (16,000) while the cross-validation score rises only from about 0.76 to 0.78. A gap of roughly 0.05 remains and the cross-validation curve is nearly flat, so more data would add little; the model is limited more by the features than by sample size. The Neural Network's training score stays near 0.80 (with a wide band at small sizes) and its cross-validation score is still rising, from about 0.75 to 0.77, with a smaller gap of about 0.025, so it may gain a little from more data. The largest training size is 16,000 because each of the three folds trains on two thirds of the 24,000 training rows.
 
 ## 7. Error and Residual Analysis
 
 <figure>
-  <img src="assets/figures/error_analysis.png" alt="Confusion matrices and residual histograms for XGBoost and MLP">
+  <img src="assets/figures/error_analysis.png" alt="Confusion matrices and residual histograms for XGBoost and Neural Network">
   <figcaption>Figure 6: Test-set confusion matrices (top, normalised by true class) and residuals y &minus; P(default) (bottom) for each model.</figcaption>
 </figure>
 
-**Reading:** both models are far better at recognising non-defaulters (recall 0.91 for XGBoost and 0.94 for the MLP) than defaulters (recall 0.48 and 0.36). XGBoost catches more defaulters at the cost of more false alarms, which is consistent with its tuned `scale_pos_weight` of 2.0. In the residual plots, non-defaulters sit close to zero on the negative side, whereas defaulters are spread widely, and many of them receive a low default probability (large positive residual). The MLP's defaulter residuals pile up near 0.9, meaning it is often confidently wrong on them.
+**Reading:** both models are far better at recognising non-defaulters (recall 0.91 for XGBoost and 0.94 for the Neural Network) than defaulters (recall 0.48 and 0.36). XGBoost catches more defaulters at the cost of more false alarms, which is consistent with its tuned `scale_pos_weight` of 2.0. In the residual plots, non-defaulters sit close to zero on the negative side, whereas defaulters are spread widely, and many of them receive a low default probability (large positive residual). The Neural Network's defaulter residuals pile up near 0.9, meaning it is often confidently wrong on them.
 
 ## 8. Permutation Importance
 
 <figure>
-  <img src="assets/figures/permutation_importance.png" alt="Top ten permutation importances for XGBoost and MLP">
+  <img src="assets/figures/permutation_importance.png" alt="Top ten permutation importances for XGBoost and Neural Network">
   <figcaption>Figure 7: Drop in test ROC AUC when one original input column is shuffled (5 repeats, top ten features). The whole pipeline is re-scored each time. The full list is in <a href="assets/figures/permutation_importance.csv">permutation_importance.csv</a>.</figcaption>
 </figure>
 
-**Reading:** the two models agree closely. `PAY_0`, the most recent repayment status, is by far the most important feature, with a drop in ROC AUC of about 0.060 for XGBoost and 0.077 for the MLP. `LIMIT_BAL` and `PAY_2` come next for both (about 0.018 and 0.012 for XGBoost, 0.021 and 0.023 for the MLP). Later repayment statuses and bill and payment amounts matter much less. Credit limit and recent repayment behaviour therefore drive almost all of the predictive signal.
+**Reading:** the two models agree closely. `PAY_0`, the most recent repayment status, is by far the most important feature, with a drop in ROC AUC of about 0.060 for XGBoost and 0.077 for the Neural Network. `LIMIT_BAL` and `PAY_2` come next for both (about 0.018 and 0.012 for XGBoost, 0.021 and 0.023 for the Neural Network). Later repayment statuses and bill and payment amounts matter much less. Credit limit and recent repayment behaviour therefore drive almost all of the predictive signal.
 
-## 9. Discussion and Limitations
+## 9. K-Means Clusters versus the Default Labels
 
-**Claim:** XGBoost beats the MLP on the imbalance-sensitive metrics.
+<figure>
+  <img src="assets/figures/kmeans_clusters.png" alt="Two scatter plots of the test set projected onto two principal components: coloured by K-Means cluster (left) and by default or no default (right)">
+  <figcaption>Figure 8: The 6,000 test clients projected onto the first two principal components. Left: the two clusters found by K-Means, with each cluster's size and share of defaulters in the legend. Right: the same points coloured by the true label. The projection is only for drawing; the clustering itself uses all standardised features. The features that differ most between the cluster centres are listed in <a href="assets/figures/kmeans_cluster_profile.csv">kmeans_cluster_profile.csv</a>.</figcaption>
+</figure>
+
+**Reading:** K-Means splits the clients into two compact groups (silhouette 0.3482), but each group contains both defaulters and non-defaulters, so the right-hand panel shows defaulters spread across the point cloud rather than gathered in one cluster. This is consistent with ARI (−0.0093) and NMI (0.0003) being close to zero. The two principal components capture only part of the total variance (shown on the axes), so this 2-D view hides some structure.
+
+## 10. Discussion and Limitations
+
+**Claim:** XGBoost beats the Neural Network on the imbalance-sensitive metrics.
 
 **Evidence:** ROC AUC 0.7811 vs 0.7637 and macro F1 0.7065 vs 0.6760 on the test set (Section 5), with cross-validated ROC AUC 0.7828 vs 0.7732.
 
 **Limitation:** the comparison rests on a single train/test split and three cross-validation folds, so the gaps are modest and may not be statistically significant.
 
 
-- **Against the baseline:** always predicting "no default" already gives 77.88% accuracy, so accuracy rises only to 81.17% (XGBoost) and 81.55% (MLP). The real gain shows in macro F1 (0.4378 to 0.7065 and 0.6760) and ROC AUC (0.5000 to 0.7811 and 0.7637).
-- **XGBoost versus MLP:** the MLP has marginally higher accuracy (0.8155 vs 0.8117), but XGBoost is better on macro F1 (0.7065 vs 0.6760) and ROC AUC (0.7811 vs 0.7637), finds more defaulters, and tunes and trains about 8 times faster (15.6 s vs 124.9 s). XGBoost's cross-validated and test ROC AUC agree closely (0.7828 and 0.7811), so there is no sign that tuning overfitted.
+- **Against the baseline:** always predicting "no default" already gives 77.88% accuracy, so accuracy rises only to 81.17% (XGBoost) and 81.55% (Neural Network). The real gain shows in macro F1 (0.4378 to 0.7065 and 0.6760) and ROC AUC (0.5000 to 0.7811 and 0.7637).
+- **XGBoost versus Neural Network:** the Neural Network has marginally higher accuracy (0.8155 vs 0.8117), but XGBoost is better on macro F1 (0.7065 vs 0.6760) and ROC AUC (0.7811 vs 0.7637), finds more defaulters, and tunes and trains about 8 times faster (15.6 s vs 124.9 s). XGBoost's cross-validated and test ROC AUC agree closely (0.7828 and 0.7811), so there is no sign that tuning overfitted.
 - **K-Means:** two clusters give the highest silhouette (0.3482), yet ARI (−0.0093) and NMI (0.0003) show that the clusters carry almost no information about default. Compact geometry in feature space is not the same as the default label.
-- **Caveats:** the models are compared on a single train/test split, so the gaps between XGBoost and the MLP are modest and may not be significant. Silhouette, ARI and NMI for the supervised models are not comparable with K-Means' unsupervised scores. Predict times for XGBoost, the MLP and the dummy include preprocessing, because it sits in their pipelines, whereas K-Means' predict time covers the model only, so its inference time looks relatively faster than it really is.
+- **Caveats:** the models are compared on a single train/test split, so the gaps between XGBoost and the Neural Network are modest and may not be significant. Silhouette, ARI and NMI for the supervised models are not comparable with K-Means' unsupervised scores. Predict times for XGBoost, the Neural Network and the dummy include preprocessing, because it sits in their pipelines, whereas K-Means' predict time covers the model only, so its inference time looks relatively faster than it really is.

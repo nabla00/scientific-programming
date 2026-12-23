@@ -45,7 +45,7 @@ Using the UCI, "Default of Credit Card Clients" dataset, with 30,000 clients and
   <a class="nav-card" href="{{ '/model.html' | relative_url }}">
     <span class="nav-card-num">02 / DATA AND MODEL</span>
     <h3>Data and Model</h3>
-    <p>XGBoost, MLP and K-Means on the Default of Credit Card Clients dataset.</p>
+    <p>XGBoost, Neural Network and K-Means on the Default of Credit Card Clients dataset.</p>
   </a>
   <a class="nav-card" href="{{ '/presentation.html' | relative_url }}">
     <span class="nav-card-num">03 / SLIDES</span>
