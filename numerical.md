@@ -8,14 +8,14 @@ math: true
 
 ## 1. Problem Setup, Model and Governing Equations
 
-A series RC circuit has an ideal DC source V<sub>s</sub>, a resistor R and an initially uncharged capacitor C, connected through an ideal switch closed at t = 0 s. A lumped element model is assumed, with negligible parasitic inductance, wire resistance and source resistance, and constant component values.
+A series RC circuit connects a 5 V ideal DC source V<sub>s</sub>, a 10 kΩ resistor R, and an initially uncharged 1 µF capacitor C through an ideal switch closed at t = 0 s. The time constant, calculated as the product of R and C, is 10 ms (0.010 s). It is modeled as an ideal, lumped-element model with constant component values and negligible parasitic inductance, wire resistance, and source resistance.
 
 <div class="equation-box">
 \[V_s = R\,C\,\frac{dV_c}{dt} + V_c(t), \qquad V_c(0) = 0\text{ V}\]
 \[V_c(t) = V_s\left(1 - e^{-t/(RC)}\right), \qquad t_{95} = -R\,C\ln(0.05)\]
 </div>
 
-**Question**: Compute V<sub>c</sub>(t) at t = 0.005, 0.010, 0.020, and 0.040 s, alongside the 95% rise time t<sub>95</sub>, which is the time for V<sub>c</sub> to reach 0.95 × V<sub>s</sub> = 4.75 V.
+**Question**: Find the capacitor voltages V<sub>c</sub>(t) at 5, 10, 20, and 40 ms (t = 0.005, 0.010, 0.020, and 0.040 s), alongside the 95% rise time t<sub>95</sub>, which is the time for V<sub>c</sub> to reach 0.95 × V<sub>s</sub> = 4.75 V.
 
 
 | Symbol | Meaning | Value | Units | Source |
@@ -33,13 +33,13 @@ A series RC circuit has an ideal DC source V<sub>s</sub>, a resistor R and an in
 \[\frac{dV_c}{dt} = g_1(t, V_c) = \frac{V_s - V_c}{R\,C} = 500 - 100\,V_c \quad [\text{V/s}], \qquad V_c(0) = 0\text{ V}\]
 </div>
 
-Starting from Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</sub> and the capacitor relation I = C · dV<sub>c</sub>/dt. Substitution gives V<sub>s</sub> = RC dV<sub>c</sub>/dt + V<sub>c</sub>. Subtracting V<sub>c</sub> and dividing by RC isolates the rate function, g<sub>1</sub>(t, V<sub>c</sub>) = (V<sub>s</sub> - V<sub>c</sub>) / (RC).
+Starting with Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</sub>, and the capacitor relation I = C · dV<sub>c</sub>/dt, we get a first-order ordinary differential equation: V<sub>s</sub> = RC dV<sub>c</sub>/dt + V<sub>c</sub>. Rearranging shows that the derivative of the capacitor voltage equals the source voltage minus the capacitor voltage, all divided by RC (the time constant): g<sub>1</sub>(t, V<sub>c</sub>) = (V<sub>s</sub> - V<sub>c</sub>) / (RC).
 
 ## 3. Numerical Method and Settings
 
-- **Algorithm:** Explicit fourth-order Runge–Kutta (RK4), benchmarked against Explicit Euler. t<sub>95</sub> is extracted by linear interpolation across the step that crosses 4.75 V.
-- **Steps:** V<sub>c</sub>(0) = 0 V at t<sub>0</sub> = 0 s. RK4 uses h = 0.0010 s (40 steps); Explicit Euler uses h = 0.0005 s (80 steps).
-- **Final time and stability:** t<sub>end</sub> = 0.040 s, equal to 4τ. Both schemes are explicit, so no iteration tolerance is needed, and both steps are well inside the stability limit h < 2RC = 0.020 s. Because the methods are explicit, there is no convergence criterion; accuracy is judged by step halving and the analytical solution.
+- **Algorithm:** The problem is solved with two numerical methods: fourth-order Runge–Kutta (RK4) and Explicit Euler. The 95% rise time t<sub>95</sub> is found using linear interpolation across the step that crosses 4.75 V.
+- **Steps:** Starting from V<sub>c</sub>(0) = 0 V at t<sub>0</sub> = 0 s, RK4 uses a 1 ms step (h = 0.0010 s, 40 steps), while Explicit Euler uses half the step size of RK4 at 0.5 ms (h = 0.0005 s, 80 steps).
+- **Final time and stability:** t<sub>end</sub> = 0.040 s, equal to 4τ. Both schemes are explicit, so no iteration tolerance is needed, and both steps are well inside the stability limit h < 2RC = 0.020 s. Because the methods are explicit, there is no convergence criterion; accuracy is evaluated via step halving and the analytical solution.
 
 ## 4. Numerical Results
 
@@ -67,8 +67,8 @@ Starting from Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</s
 
 ## 5. Independent Check
 
-- **Analytical solution:** The exact values above agree with RK4 to five decimals. The RK4 error is between 3.3 × 10<sup>−7</sup> V (at 0.040 s) and 1.7 × 10<sup>−6</sup> V (at 0.010 s) at the four times, and t<sub>95</sub> = 0.029957 s versus 0.029959 s from RK4. The small difference comes from the linear interpolation, not the integrator.
-- **Step halving:** halving the Euler step from 0.0005 s to 0.00025 s roughly halves the error at 0.040 s (0.00900 V to 0.00454 V), confirming first-order convergence. Halving the RK4 step drops that error from 3.3 × 10<sup>−7</sup> V to 2.0 × 10<sup>−8</sup> V, consistent with fourth-order convergence.
+- **Analytical solution:** Comparing both methods against the analytical solution, RK4 is within about 2 × 10<sup>−6</sup> V at all four times (between 3.3 × 10<sup>−7</sup> V at 0.040 s and 1.7 × 10<sup>−6</sup> V at 0.010 s), while Explicit Euler is off by up to about 0.047 V. For the 95% rise time, the analytical solution gives 0.029957 s, RK4 gives 0.029959 s, and Explicit Euler gives 0.029205 s.
+- **Step halving:** Halving the step size cuts Explicit Euler's error at 0.040 s roughly in half (0.00900 V to 0.00454 V), while RK4's error drops much faster (3.3 × 10<sup>−7</sup> V to 2.0 × 10<sup>−8</sup> V). This matches the expected first-order versus fourth-order convergence. However, because the 95% rise time t<sub>95</sub> is found using linear interpolation, the interpolation error dominates against RK4's integration error—causing the t<sub>95</sub> error shown above (2.04 × 10<sup>−6</sup> s to 9.71 × 10<sup>−7</sup> s) to be cut by roughly half instead of the expected factor of 16.
 
 ## 6. Interpretation, Claim and Limitation
 
@@ -78,4 +78,4 @@ Starting from Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</s
 
 **Evidence:** At t = 0.040 s the error against the analytical solution is 3.3 × 10<sup>−7</sup> V for RK4 (h = 1 ms) versus 0.009 V for Explicit Euler (h = 0.5 ms), and Euler's error reaches about 0.047 V at 0.010 s (Section 4 table).
 
-**Limitation:** The model is an idealised lumped circuit with constant R and C and an ideal source, so real parasitics, component tolerances and temperature effects are not modelled.
+**Limitation:** The main limitation is that the circuit is modeled as an ideal, lumped-element model with constant component values, meaning that real parasitics, component tolerances, and temperature effects are not modeled.

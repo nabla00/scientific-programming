@@ -14,7 +14,7 @@ subtitle: Repository details, how to run the code, sources and AI use statement.
 
 ## 2. How to Run It
 
-The `laboratories` folder has four sub folders: `lab1`, `lab2`, `lab3` and `project`. Each one contains a single self contained `main.py` at `src/[NAME]/main.py`, where `[NAME]` is the folder name.
+The `laboratories` folder has four subfolders: `lab1`, `lab2`, `lab3` and `project`. Each contains a single self-contained `main.py` file at `src/[NAME]/main.py`, where `[NAME]` is the folder name, which is run using `uv`. The only random seed used is `66`.
 
 ```bash
 git clone https://github.com/nabla00/scientific-programming.git
@@ -41,15 +41,15 @@ make
 
 ### Gemini by Google
 
-**Used For**: Creating the initial GitHub pages site, the code for the laboratories spanning lab1 to lab3, and the Week 10 slides; researching models and datasets for the project; explaining models and mechanism so they could be understood better; checking the project code written by Qwen to fix bugs.
+**Used For**: Creating the initial GitHub Pages site, the code for the laboratories spanning lab1 to lab3, and the Week 10 slides; researching models and datasets for the project; explaining models and mechanisms so they could be understood better; checking the project code written by Qwen to fix bugs.
 
-**How it was checked**: The code for laboratories 1 to 3 was read and rewriten by hand. Week 10 slides were recreated from scratch.
+**How it was checked**: The code for laboratories 1 to 3 was read and rewritten by hand. Week 10 slides were recreated from scratch.
 
 ### Claude by Anthropic
 
-**Used For**: Updating the GitHub pages site, updating the project code to add improvements, adding the Matplotlib plot to the lab3 script, and helping draft answers to the project google forms answers.
+**Used For**: Updating the GitHub Pages site, updating the project code to add improvements, adding the Matplotlib plot to the lab3 script, and helping draft answers to the project Google Forms answers.
 
-**How it was checked**: The code was read and understood, although the final version wasn't changed by hands. The answers were rewritten, GitHub pages were read and checked, alongside parts of it being rewritten by hand.
+**How it was checked**: The code was read and understood, although the final version wasn't changed by hand. The answers were rewritten, and GitHub Pages were read and checked, with parts rewritten by hand.
 
 ### Qwen by Alibaba
 

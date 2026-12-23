@@ -10,28 +10,28 @@ subtitle: XGBoost and a Neural Network compared with a dummy baseline on the Def
 | Item | Documentation |
 |---|---|
 | **Source** | I. Yeh, "Default of Credit Card Clients," UCI Machine Learning Repository, 2009 [1]. [Online]. Available: <https://doi.org/10.24432/C55S3H> |
-| **Licence** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Conditions met by crediting the author, linking the DOI and licence (here and on the Code and Statement page), and stating the changes made: the `ID` column is dropped, missing values are imputed and features are standardised. No endorsement by the author is implied. |
-| **Size and features** | 30,000 credit card clients in Taiwan, 23 input features (credit limit, demographics, six months of repayment status, bill amounts and payment amounts), binary target: default payment next month |
-| **Class balance** | About 22% of clients default, so accuracy alone is a weak yardstick |
+| **License** | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Conditions met by crediting the author, linking the DOI and license (here and on the Code and Statement page), and stating the changes made: the `ID` column is dropped, missing values are imputed and features are standardized. No endorsement by the author is implied. |
+| **Size and features** | 30,000 credit card clients in Taiwan, 23 input features (credit limit, demographics, six months of repayment status, bill amounts and payment amounts), binary target: whether the client defaults next month |
+| **Class balance** | About 22% of clients default, so accuracy alone is misleading |
 
 ## 2. EDA and Preprocessing Decisions
 
 - The `ID` column is dropped because it is an identifier with no predictive meaning.
 - Rows with a missing target would be dropped, since they cannot be used for training or scoring.
 - `SEX`, `EDUCATION`, `MARRIAGE` and the `PAY_*` columns are stored as integer codes and are kept as numeric features.
-- Missing numeric values are filled with the training median, then every feature is standardised, because the Neural Network and K-Means depend on feature scale.
+- Missing numeric values are filled with the training median, then every feature is standardized, because the Neural Network and K-Means depend on feature scale.
 - The target is encoded as 0/1 and the roughly 22% minority class is not resampled; class imbalance is handled by stratifying the split and tuning XGBoost's `scale_pos_weight`.
-- All preprocessing sits inside each model's pipeline, so it is refitted on the training part of every cross-validation fold and nothing leaks from the validation fold.
+- Each model is a pipeline of preprocessing and the model, so preprocessing is refitted inside every cross-validation fold and nothing leaks from the validation fold.
 
 ## 3. Split Rule and Random Seed
 
-The data are split once into 24,000 training and 6,000 test rows (80/20), stratified on the target, with `random_state = 66`. The test set is used only once per model, after all tuning decisions are finished. The learning curves, permutation importance and error analysis below describe the final models and drive no further choices.
+The data are split once into 80% training and 20% testing sets (24,000 training rows and 6,000 test rows), stratified on the target, using the random seed `random_state = 66`. The test set is used only once at the end, after all tuning decisions are finished. The learning curves, permutation importance and error analysis below describe the final models and drive no further choices.
 
 ## 4. Baseline, Models and Cross-Validated Search
 
 - **Dummy baseline:** always predicts the most frequent training class (no default).
-- **XGBoost and Neural Network:** each is one `Pipeline` (preprocessing, then the model) tuned by `RandomizedSearchCV` with 3-fold stratified, shuffled cross-validation (seed 66), scoring ROC AUC. XGBoost tries 35 random configurations and the Neural Network 25. The dummy, both searches and the learning curves use the same folds.
-- **K-Means:** unsupervised, with two clusters. It never sees labels, so its settings are chosen by silhouette score on the training data, and the preprocessing is fitted on the training features.
+- **XGBoost (Gradient Boosting) and Neural Network:** each is one `Pipeline` (preprocessing, then the model) tuned with `RandomizedSearchCV` using three-fold stratified, shuffled cross-validation (seed 66), scored with ROC AUC. XGBoost tries 35 random configurations and the Neural Network 25. The dummy baseline, both searches and the learning curves use the same folds.
+- **K-Means clustering:** unsupervised, with two clusters. It never sees labels, so its settings are chosen by silhouette score on the training data, and the preprocessing is fitted on the training features.
 
 | Model | Best hyperparameters |
 |---|---|
@@ -79,16 +79,16 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
   <figcaption>Figure 5: Training and cross-validation ROC AUC as the training set grows (training data only, same folds as the search). The shaded band is one standard deviation across folds.</figcaption>
 </figure>
 
-**Reading:** for XGBoost the training score falls from about 0.95 (1,600 samples) to about 0.83 (16,000) while the cross-validation score rises only from about 0.76 to 0.78. A gap of roughly 0.05 remains and the cross-validation curve is nearly flat, so more data would add little; the model is limited more by the features than by sample size. The Neural Network's training score stays near 0.80 (with a wide band at small sizes) and its cross-validation score is still rising, from about 0.75 to 0.77, with a smaller gap of about 0.025, so it may gain a little from more data. The largest training size is 16,000 because each of the three folds trains on two thirds of the 24,000 training rows.
+**Reading:** for XGBoost, the learning curve shows a bias-limited model: the training score falls from about 0.95 (1,600 samples) to about 0.83 (16,000), while the validation score only rises from about 0.76 to 0.78. A gap of roughly 0.05 remains and the cross-validation curve is nearly flat, showing that using more data would add little; the model is limited more by the features than by sample size. The Neural Network's training score stays near 0.80 (with a wide band at small sizes) and its cross-validation score is still rising, from about 0.75 to 0.77, with a smaller gap of about 0.025, so it may gain a little from more data. The largest training size is 16,000 because each of the three folds trains on two thirds of the 24,000 training rows.
 
 ## 7. Error and Residual Analysis
 
 <figure>
   <img src="assets/figures/error_analysis.png" alt="Confusion matrices and residual histograms for XGBoost and Neural Network">
-  <figcaption>Figure 6: Test-set confusion matrices (top, normalised by true class) and residuals y &minus; P(default) (bottom) for each model.</figcaption>
+  <figcaption>Figure 6: Test-set confusion matrices (top, normalized by true class) and residuals y &minus; P(default) (bottom) for each model.</figcaption>
 </figure>
 
-**Reading:** both models are far better at recognising non-defaulters (recall 0.91 for XGBoost and 0.94 for the Neural Network) than defaulters (recall 0.48 and 0.36). XGBoost catches more defaulters at the cost of more false alarms, which is consistent with its tuned `scale_pos_weight` of 2.0. In the residual plots, non-defaulters sit close to zero on the negative side, whereas defaulters are spread widely, and many of them receive a low default probability (large positive residual). The Neural Network's defaulter residuals pile up near 0.9, meaning it is often confidently wrong on them.
+**Reading:** XGBoost correctly recognizes 91% of non-defaults (recall 0.91), but only 48% of defaults (recall 0.48), so about half of defaults are missed. The Neural Network shows the same imbalance even more strongly (recall 0.94 on non-defaults and 0.36 on defaults). XGBoost catches more defaults at the cost of more false alarms, which is consistent with its tuned `scale_pos_weight` of 2.0. In the residual plots, non-defaults sit close to zero on the negative side, whereas defaults are spread widely, and many of them receive a low default probability (large positive residual). The Neural Network's default residuals pile up near 0.9, meaning it is often confidently wrong on them.
 
 ## 8. Permutation Importance
 
@@ -97,27 +97,27 @@ The full table is also available as [model_comparison.csv](assets/figures/model_
   <figcaption>Figure 7: Drop in test ROC AUC when one original input column is shuffled (5 repeats, top ten features). The whole pipeline is re-scored each time. The full list is in <a href="assets/figures/permutation_importance.csv">permutation_importance.csv</a>.</figcaption>
 </figure>
 
-**Reading:** the two models agree closely. `PAY_0`, the most recent repayment status, is by far the most important feature, with a drop in ROC AUC of about 0.060 for XGBoost and 0.077 for the Neural Network. `LIMIT_BAL` and `PAY_2` come next for both (about 0.018 and 0.012 for XGBoost, 0.021 and 0.023 for the Neural Network). Later repayment statuses and bill and payment amounts matter much less. Credit limit and recent repayment behaviour therefore drive almost all of the predictive signal.
+**Reading:** the two models agree closely. `PAY_0`, the most recent repayment status, dominates with a drop in ROC AUC of about 0.060 for XGBoost and 0.077 for the Neural Network. It is followed by credit limit (`LIMIT_BAL`) and the second repayment status (`PAY_2`) for both (about 0.018 and 0.012 for XGBoost, 0.021 and 0.023 for the Neural Network). Later repayment statuses and bill and payment amounts matter much less. Credit limit and recent repayment behavior therefore drive almost all of the predictive signal.
 
 ## 9. K-Means Clusters versus the Default Labels
 
 <figure>
-  <img src="assets/figures/kmeans_clusters.png" alt="Two scatter plots of the test set projected onto two principal components: coloured by K-Means cluster (left) and by default or no default (right)">
-  <figcaption>Figure 8: The 6,000 test clients projected onto the first two principal components. Left: the two clusters found by K-Means, with each cluster's size and share of defaulters in the legend. Right: the same points coloured by the true label. The projection is only for drawing; the clustering itself uses all standardised features. The features that differ most between the cluster centres are listed in <a href="assets/figures/kmeans_cluster_profile.csv">kmeans_cluster_profile.csv</a>.</figcaption>
+  <img src="assets/figures/kmeans_clusters.png" alt="Two scatter plots of the test set projected onto two principal components: colored by K-Means cluster (left) and by default or no default (right)">
+  <figcaption>Figure 8: The 6,000 test clients projected onto the first two principal components. Left: the two clusters found by K-Means, with each cluster's size and share of defaults in the legend. Right: the same points colored by the true label. The projection is only for drawing; the clustering itself uses all standardized features. The features that differ most between the cluster centers are listed in <a href="assets/figures/kmeans_cluster_profile.csv">kmeans_cluster_profile.csv</a>.</figcaption>
 </figure>
 
-**Reading:** K-Means splits the clients into two compact groups (silhouette 0.3482), but each group contains both defaulters and non-defaulters, so the right-hand panel shows defaulters spread across the point cloud rather than gathered in one cluster. This is consistent with ARI (−0.0093) and NMI (0.0003) being close to zero. The two principal components capture only part of the total variance (shown on the axes), so this 2-D view hides some structure.
+**Reading:** K-Means finds compact clusters with a silhouette of 0.3482, although they do not match the default labels—the right-hand panel shows defaults spread across the point cloud rather than gathered in one cluster. This matches ARI (−0.0093) and NMI (0.0003) being almost zero, showing that nice geometry is not the same as accurate prediction. The two principal components capture only part of the total variance (shown on the axes), so this 2-D view hides some structure.
 
 ## 10. Discussion and Limitations
 
-**Claim:** XGBoost beats the Neural Network on the imbalance-sensitive metrics.
+**Claim:** XGBoost is chosen over the Neural Network because it performs better on the imbalance-sensitive metrics and tunes much faster.
 
-**Evidence:** ROC AUC 0.7811 vs 0.7637 and macro F1 0.7065 vs 0.6760 on the test set (Section 5), with cross-validated ROC AUC 0.7828 vs 0.7732.
+**Evidence:** ROC AUC 0.7811 vs 0.7637 and macro F1 0.7065 vs 0.6760 on the test set (Section 5), with cross-validated ROC AUC 0.7828 vs 0.7732, while tuning and training takes roughly 8 times less time (15.6 s vs 124.9 s).
 
-**Limitation:** the comparison rests on a single train/test split and three cross-validation folds, so the gaps are modest and may not be statistically significant.
+**Limitation:** The main limitation of this project is that the model comparison rests on a single train/test split and three cross-validation folds. Because of this, the gap between XGBoost and the Neural Network is modest and may not be statistically significant.
 
 
-- **Against the baseline:** always predicting "no default" already gives 77.88% accuracy, so accuracy rises only to 81.17% (XGBoost) and 81.55% (Neural Network). The real gain shows in macro F1 (0.4378 to 0.7065 and 0.6760) and ROC AUC (0.5000 to 0.7811 and 0.7637).
-- **XGBoost versus Neural Network:** the Neural Network has marginally higher accuracy (0.8155 vs 0.8117), but XGBoost is better on macro F1 (0.7065 vs 0.6760) and ROC AUC (0.7811 vs 0.7637), finds more defaulters, and tunes and trains about 8 times faster (15.6 s vs 124.9 s). XGBoost's cross-validated and test ROC AUC agree closely (0.7828 and 0.7811), so there is no sign that tuning overfitted.
-- **K-Means:** two clusters give the highest silhouette (0.3482), yet ARI (−0.0093) and NMI (0.0003) show that the clusters carry almost no information about default. Compact geometry in feature space is not the same as the default label.
-- **Caveats:** the models are compared on a single train/test split, so the gaps between XGBoost and the Neural Network are modest and may not be significant. Silhouette, ARI and NMI for the supervised models are not comparable with K-Means' unsupervised scores. Predict times for XGBoost, the Neural Network and the dummy include preprocessing, because it sits in their pipelines, whereas K-Means' predict time covers the model only, so its inference time looks relatively faster than it really is.
+- **Against the baseline:** the dummy baseline that always predicts "no default" already gets 77.88% accuracy, which is why Macro F1 and ROC AUC are important metrics. Accuracy rises only to 81.17% (XGBoost) and 81.55% (Neural Network), whereas the real gain shows in macro F1 (0.4378 to 0.7065 and 0.6760) and ROC AUC (0.5000 to 0.7811 and 0.7637).
+- **XGBoost versus Neural Network:** the Neural Network has a slightly higher accuracy (0.8155 vs 0.8117), but a lower macro F1 (0.6760 vs 0.7065) and a lower ROC AUC (0.7637 vs 0.7811), and it takes about 8 times longer to tune and train (124.9 s vs 15.6 s). Due to these, XGBoost is chosen. Its cross-validated and test ROC AUC agree closely (0.7828 and 0.7811), so there is no sign that tuning overfitted.
+- **K-Means:** two clusters give the highest silhouette (0.3482), yet ARI (−0.0093) and NMI (0.0003) are almost zero and show that the clusters carry almost no information about default—nice geometry is not the same as accurate prediction.
+- **Caveats:** the models are compared on a single train/test split, so the gap between XGBoost and the Neural Network is modest and may not be significant. Silhouette, ARI and NMI for the supervised models are not comparable with K-Means' unsupervised scores. Predict times for XGBoost, the Neural Network and the dummy include preprocessing, because it sits in their pipelines, whereas K-Means' predict time covers the model only, so its inference time looks relatively faster than it really is.
