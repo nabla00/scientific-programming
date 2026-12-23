@@ -50,20 +50,20 @@ Starting from Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</s
 
 **Primary result (RK4, h = 0.0010 s):** V<sub>c</sub>(0.005 s) = 1.96735 V, V<sub>c</sub>(0.010 s) = 3.16060 V, V<sub>c</sub>(0.020 s) = 4.32332 V, V<sub>c</sub>(0.040 s) = 4.90842 V, and t<sub>95</sub> = 0.02996 s.
 
-| t (s) | Analytical (V) | RK4, h = 0.001 s (V) | Explicit Euler, h = 0.0005 s (V) | Euler error (V) |
-|---|---:|---:|---:|---:|
-| 0.005 | 1.96735 | 1.96735 | 2.00632 | 0.03897 |
-| 0.010 | 3.16060 | 3.16060 | 3.20757 | 0.04697 |
-| 0.020 | 4.32332 | 4.32332 | 4.35744 | 0.03412 |
-| 0.040 | 4.90842 | 4.90842 | 4.91742 | 0.00900 |
+| t (s) | Analytical (V) | RK4, h = 0.001 s (V) | RK4 error (V) | Explicit Euler, h = 0.0005 s (V) | Explicit Euler error (V) |
+|---|---:|---:|---:|---:|---:|
+| 0.005 | 1.96735 | 1.96735 | 1.37 × 10<sup>−6</sup> | 2.00632 | 0.03897 |
+| 0.010 | 3.16060 | 3.16060 | 1.67 × 10<sup>−6</sup> | 3.20757 | 0.04697 |
+| 0.020 | 4.32332 | 4.32332 | 1.23 × 10<sup>−6</sup> | 4.35744 | 0.03412 |
+| 0.040 | 4.90842 | 4.90842 | 3.32 × 10<sup>−7</sup> | 4.91742 | 0.00900 |
 
-| Method | h (s) | t<sub>95</sub> (s) |
-|---|---:|---:|
-| Analytical | n/a | 0.029957 |
-| RK4 | 0.0010 | 0.029959 |
-| RK4 | 0.0005 | 0.029958 |
-| Explicit Euler | 0.0005 | 0.029205 |
-| Explicit Euler | 0.00025 | 0.029582 |
+| Method | h (s) | t<sub>95</sub> (s) | Error vs analytical (s) |
+|---|---:|---:|---:|
+| Analytical | n/a | 0.029957 | n/a |
+| RK4 | 0.0010 | 0.029959 | 2.04 × 10<sup>−6</sup> |
+| RK4 | 0.0005 | 0.029958 | 9.71 × 10<sup>−7</sup> |
+| Explicit Euler | 0.0005 | 0.029205 | 7.52 × 10<sup>−4</sup> |
+| Explicit Euler | 0.00025 | 0.029582 | 3.75 × 10<sup>−4</sup> |
 
 ## 5. Independent Check
 
