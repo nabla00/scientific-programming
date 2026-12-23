@@ -11,8 +11,8 @@ math: true
 A series RC circuit has an ideal DC source V<sub>s</sub>, a resistor R and an initially uncharged capacitor C, connected through an ideal switch closed at t = 0 s. A lumped element model is assumed, with negligible parasitic inductance, wire resistance and source resistance, and constant component values.
 
 <div class="equation-box">
-\[V_s = R\,C\,\frac{dv_C}{dt} + v_C(t), \qquad v_C(0) = 0\text{ V}\]
-\[v_C(t) = V_s\left(1 - e^{-t/(RC)}\right), \qquad t_{95} = -R\,C\ln(0.05)\]
+\[V_s = R\,C\,\frac{dV_c}{dt} + V_c(t), \qquad V_c(0) = 0\text{ V}\]
+\[V_c(t) = V_s\left(1 - e^{-t/(RC)}\right), \qquad t_{95} = -R\,C\ln(0.05)\]
 </div>
 
 **Question**: Compute V<sub>c</sub>(t) at t = 0.005, 0.010, 0.020, and 0.040 s, alongside the 95% rise time t<sub>95</sub>, which is the time for V<sub>c</sub> to reach 0.95 × V<sub>s</sub> = 4.75 V.
@@ -30,7 +30,7 @@ A series RC circuit has an ideal DC source V<sub>s</sub>, a resistor R and an in
 ## 2. Equations in Solved Form
 
 <div class="equation-box">
-\[\frac{dv_C}{dt} = g_1(t, v_C) = \frac{V_s - v_C}{R\,C} = 500 - 100\,v_C \quad [\text{V/s}], \qquad v_C(0) = 0\text{ V}\]
+\[\frac{dV_c}{dt} = g_1(t, V_c) = \frac{V_s - V_c}{R\,C} = 500 - 100\,V_c \quad [\text{V/s}], \qquad V_c(0) = 0\text{ V}\]
 </div>
 
 Starting from Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</sub> and the capacitor relation I = C · dV<sub>c</sub>/dt. Substitution gives V<sub>s</sub> = RC dV<sub>c</sub>/dt + V<sub>c</sub>. Subtracting V<sub>c</sub> and dividing by RC isolates the rate function, g<sub>1</sub>(t, V<sub>c</sub>) = (V<sub>s</sub> - V<sub>c</sub>) / (RC).
@@ -45,7 +45,7 @@ Starting from Kirchhoff's Voltage Law (KVL), V<sub>s</sub> = I · R + V<sub>c</s
 
 <figure>
   <img src="assets/figures/numerical-result.png" alt="Capacitor voltage versus time for RK4, Explicit Euler, and the analytical solution">
-  <figcaption>Figure 1: v<sub>C</sub> (V) versus t (s) from 0 to 0.040 s for RK4 (h = 0.001 s), Explicit Euler (h = 0.0005 s) and the analytical solution. The curve crosses 4.75 V at t<sub>95</sub> ≈ 0.029959 s.</figcaption>
+  <figcaption>Figure 1: V<sub>c</sub> (V) versus t (s) from 0 to 0.040 s for RK4 (h = 0.001 s), Explicit Euler (h = 0.0005 s) and the analytical solution. The curve crosses 4.75 V at t<sub>95</sub> ≈ 0.029959 s.</figcaption>
 </figure>
 
 **Primary result (RK4, h = 0.0010 s):** V<sub>c</sub>(0.005 s) = 1.96735 V, V<sub>c</sub>(0.010 s) = 3.16060 V, V<sub>c</sub>(0.020 s) = 4.32332 V, V<sub>c</sub>(0.040 s) = 4.90842 V, and t<sub>95</sub> = 0.02996 s.

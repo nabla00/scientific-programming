@@ -125,7 +125,7 @@ ax.axvline(rk4_t95, color="k", linestyle=":", linewidth=1)
 ax.annotate(f"t$_{{95}}$ = {rk4_t95:.6f} s", (rk4_t95, target_voltage), (rk4_t95 + 0.0006, 3.6),
             arrowprops=dict(arrowstyle="->"))
 ax.set_xlabel("Time t (s)")
-ax.set_ylabel("Capacitor voltage $v_C$ (V)")
+ax.set_ylabel("Capacitor voltage $V_c$ (V)")
 ax.set_title("RC charging: RK4 vs Explicit Euler vs analytical")
 ax.grid(alpha=0.3)
 ax.legend(loc="lower right")
