@@ -41,18 +41,19 @@ make
 
 ### Gemini by Google
 
-**Used For**: Creating the initial GitHub Pages site, the code for the laboratories spanning lab1 to lab3, and the Week 10 slides; researching models and datasets for the project; explaining models and mechanisms so they could be understood better; checking the project code written by Qwen to fix bugs.
+**Used For**: Creating the initial GitHub Pages site, the code for laboratories 1 to 3, and the Week 10 slides; researching models and datasets for the project; explaining models and code so they could be understood better; checking the project code created by Qwen to fix bugs; and helping create the slides for the project presentation.
 
-**How it was checked**: The code for laboratories 1 to 3 was read and rewritten by hand. Week 10 slides were recreated from scratch.
+**How it was checked**: The code for laboratories 1 to 3 was rewritten by hand, the Week 10 slides were recreated by hand, the explanations were verified through regular web searches, and the project presentation slides were checked thoroughly by hand.
 
 ### Claude by Anthropic
 
-**Used For**: Updating the GitHub Pages site, updating the project code to add improvements, adding the Matplotlib plot to the lab3 script, and helping draft answers to the project Google Forms answers.
+**Used For**: Updating the GitHub Pages site, updating the project code to add improvements, adding the Matplotlib plot to the laboratory 3 script, and helping draft answers to the project Google Forms.
 
-**How it was checked**: The code was read and understood, although the final version wasn't changed by hand. The answers were rewritten, and GitHub Pages were read and checked, with parts rewritten by hand.
+**How it was checked**: The code was read, understood, and checked by hand, although the final version was not edited by hand. The form answers were treated as drafts and rewritten, and the GitHub Pages site was read and partially updated by hand.
 
 ### Qwen by Alibaba
 
-**Used for**: Creating the initial Python code for the project.
+**Used For**: Creating the initial starter Python code for the project.
 
-**How it was checked**: After bug fixes by Gemini and improvements by Claude, the code was checked and understood.
+**How it was checked**: After bug fixes by Gemini and improvements by Claude, the code was read, understood, and checked by hand.
+
